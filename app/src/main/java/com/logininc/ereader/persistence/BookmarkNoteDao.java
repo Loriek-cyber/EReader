@@ -29,7 +29,7 @@ public class BookmarkNoteDao {
         this.dbHelper = dbHelper;
     }
 
-    public long insert(@NonNull BookmarkNote item) {
+    public void insert(@NonNull BookmarkNote item) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
         ContentValues values = new ContentValues();
         values.put(BookmarkNoteEntry.COLUMN_TITLE_ID, item.getTitleId());
@@ -42,7 +42,6 @@ public class BookmarkNoteDao {
         if (rowId != -1) {
             item.setId((int) rowId);
         }
-        return rowId;
     }
 
     @NonNull
@@ -83,9 +82,9 @@ public class BookmarkNoteDao {
         );
     }
 
-    public int deleteById(int id) {
+    public void deleteById(int id) {
         SQLiteDatabase db = dbHelper.getWritableDatabase();
-        return db.delete(BookmarkNoteEntry.TABLE_NAME,
+        db.delete(BookmarkNoteEntry.TABLE_NAME,
                 BookmarkNoteEntry._ID + " = ?",
                 new String[]{String.valueOf(id)});
     }
