@@ -119,29 +119,37 @@ public class M4BParser {
     @NonNull
     public ListenableFuture<M4bMetadata> parseM4bMetadata(@NonNull Context context, @NonNull Uri fileUri) {
         Context appContext = context.getApplicationContext();
-        MediaItem mediaItem = MediaItem.fromUri(fileUri);
+        try {
+            MediaItem mediaItem = MediaItem.fromUri(fileUri);
 
-        // NOT in try-with-resources: it would close before the async result arrives
-        MetadataRetriever retriever = new MetadataRetriever.Builder(appContext, mediaItem).build();
-        ListenableFuture<TrackGroupArray> future = retriever.retrieveTrackGroups();
+            // NOT in try-with-resources: it would close before the async result arrives
+            MetadataRetriever retriever = new MetadataRetriever.Builder(appContext, mediaItem).build();
+            ListenableFuture<TrackGroupArray> future = retriever.retrieveTrackGroups();
 
-        ListenableFuture<TrackGroupArray> safeFuture = Futures.catching(
-                future,
-                Throwable.class,
-                err -> {
-                    Log.w(TAG, "MetadataRetriever failed for " + fileUri + ", falling back to native parsers", err);
-                    return null;
-                },
-                MoreExecutors.directExecutor()
-        );
+            ListenableFuture<TrackGroupArray> safeFuture = Futures.catching(
+                    future,
+                    Throwable.class,
+                    err -> {
+                        Log.w(TAG, "MetadataRetriever failed for " + fileUri + ", falling back to native parsers", err);
+                        return null;
+                    },
+                    MoreExecutors.directExecutor()
+            );
 
-        return Futures.transform(safeFuture, trackGroups -> {
-            try {
-                return extractMetadata(appContext, fileUri, trackGroups);
-            } finally {
-                retriever.close();
-            }
-        }, MoreExecutors.directExecutor());
+            return Futures.transform(safeFuture, trackGroups -> {
+                try {
+                    return extractMetadata(appContext, fileUri, trackGroups);
+                } finally {
+                    try {
+                        retriever.close();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, MoreExecutors.directExecutor());
+        } catch (Throwable t) {
+            Log.w(TAG, "MetadataRetriever setup failed for " + fileUri + ", falling back to native parsers", t);
+            return Futures.immediateFuture(extractMetadata(appContext, fileUri, null));
+        }
     }
 
     @NonNull

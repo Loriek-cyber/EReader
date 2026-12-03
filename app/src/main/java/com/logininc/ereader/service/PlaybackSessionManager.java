@@ -6,10 +6,12 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.core.content.ContextCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
@@ -50,6 +52,7 @@ public class PlaybackSessionManager {
         }
     }
 
+    private static final String TAG = "PlaybackSessionManager";
     private static final long PERIODIC_PERSIST_INTERVAL_MS = 10_000L;
     private static final long SEEK_BACK_MS = 15_000L;
     private static final long SEEK_FORWARD_MS = 30_000L;
@@ -137,6 +140,7 @@ public class PlaybackSessionManager {
 
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
+            Log.e(TAG, "ExoPlayer playback error", error);
             audioPrepared = false;
             playing = false;
             notifyListeners();
@@ -624,15 +628,22 @@ public class PlaybackSessionManager {
 
         chapterTracker.shouldRefreshMetadata(audioBook.getCurrentChapter(), true);
         MediaItem mediaItem = chapterTracker.buildMediaItem(appContext, audioBook);
-        player.setPlaybackSpeed(playbackSpeed);
-        player.setMediaItem(mediaItem, initialPosMs);
-        player.prepare();
-        audioPrepared = true;
+        try {
+            player.setPlaybackSpeed(playbackSpeed);
+            player.setMediaItem(mediaItem, initialPosMs);
+            player.prepare();
+            audioPrepared = true;
 
-        if (startPlaying) {
-            beginAudioPlayback(context, audioBook);
-        } else {
-            player.setPlayWhenReady(false);
+            if (startPlaying) {
+                beginAudioPlayback(context, audioBook);
+            } else {
+                player.setPlayWhenReady(false);
+                playing = false;
+                new SettingsDao(context).setActiveSessionPlaying(false);
+            }
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to prepare audio URI: " + audioBook.getContentUri(), e);
+            audioPrepared = false;
             playing = false;
             new SettingsDao(context).setActiveSessionPlaying(false);
         }
@@ -852,8 +863,24 @@ public class PlaybackSessionManager {
         if (controllerFuture != null) {
             return;
         }
-        SessionToken token = new SessionToken(context, new ComponentName(context, AudioPlaybackService.class));
-        controllerFuture = new MediaController.Builder(context, token).buildAsync();
+        try {
+            SessionToken token = new SessionToken(context, new ComponentName(context, AudioPlaybackService.class));
+            ListenableFuture<MediaController> future = new MediaController.Builder(context, token).buildAsync();
+            controllerFuture = future;
+            future.addListener(() -> {
+                try {
+                    future.get();
+                } catch (Throwable t) {
+                    Log.w(TAG, "Failed to bind AudioPlaybackService", t);
+                    if (controllerFuture == future) {
+                        controllerFuture = null;
+                    }
+                }
+            }, ContextCompat.getMainExecutor(context));
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to bind AudioPlaybackService", t);
+            controllerFuture = null;
+        }
     }
 
     private void releaseServiceConnection(@NonNull Context context) {

@@ -9,7 +9,9 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -47,6 +49,15 @@ public final class PermissionHelper {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    public static boolean hasAllRequiredPermissions(@NonNull Context context) {
+        for (String perm : getRequiredPermissions()) {
+            if (ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static void requestMissingPermissions(@NonNull Activity activity) {
         List<String> missing = new ArrayList<>();
         for (String perm : getRequiredPermissions()) {
@@ -68,8 +79,30 @@ public final class PermissionHelper {
             ContentResolver resolver = context.getContentResolver();
             int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
             resolver.takePersistableUriPermission(uri, flags);
-        } catch (SecurityException | IllegalArgumentException ignored) {
-            // Some document providers only grant temporary read permission.
+        } catch (RuntimeException ignored) {
+            // Some document providers only grant temporary read permission or throw UnsupportedOperationException.
+        }
+    }
+
+    @Nullable
+    public static String safeGetMimeType(@NonNull Context context, @NonNull Uri uri) {
+        try {
+            return context.getContentResolver().getType(uri);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * SAF {@link ActivityResultContracts.OpenDocument} contract explicitly requesting read and persistable URI grants.
+     */
+    public static class PersistableOpenDocument extends ActivityResultContracts.OpenDocument {
+        @NonNull
+        @Override
+        public Intent createIntent(@NonNull Context context, @NonNull String[] input) {
+            Intent intent = super.createIntent(context, input);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            return intent;
         }
     }
 }

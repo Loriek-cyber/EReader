@@ -2,6 +2,7 @@ package com.logininc.ereader.screen;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -37,6 +38,7 @@ import java.util.Locale;
 
 public class AudioPlayerActivity extends AppCompatActivity {
 
+    private static final String TAG = "AudioPlayerActivity";
     private static final float[] SPEED_OPTIONS = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
     private static final int[] TIMER_OPTIONS_MIN = {0, 15, 30, 45, 60};
 
@@ -101,7 +103,9 @@ public class AudioPlayerActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_audio_player);
 
-        PermissionHelper.requestMissingPermissions(this);
+        if (!PermissionHelper.hasAllRequiredPermissions(this)) {
+            PermissionHelper.requestMissingPermissions(this);
+        }
 
         titleDao = new TitleDao(this);
         chapterDao = new ChapterDao(this);
@@ -124,19 +128,23 @@ public class AudioPlayerActivity extends AppCompatActivity {
         attemptedChapterRefresh = true;
         final AudioBook target = audioBook;
         new Thread(() -> {
-            if (FileScanner.refreshAudiobookChaptersIfNeeded(getApplicationContext(), target)) {
-                PlaybackSessionManager.getInstance().invalidateChapterCache(target.getId());
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) {
-                        PlaybackSessionManager sm = PlaybackSessionManager.getInstance();
-                        renderSessionState(
-                                sm.getActiveTitle() != null ? sm.getActiveTitle() : audioBook,
-                                sm.isPlaying(),
-                                sm.getCurrentPositionMs(),
-                                sm.getTotalDurationMs()
-                        );
-                    }
-                });
+            try {
+                if (FileScanner.refreshAudiobookChaptersIfNeeded(getApplicationContext(), target)) {
+                    PlaybackSessionManager.getInstance().invalidateChapterCache(target.getId());
+                    runOnUiThread(() -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            PlaybackSessionManager sm = PlaybackSessionManager.getInstance();
+                            renderSessionState(
+                                    sm.getActiveTitle() != null ? sm.getActiveTitle() : audioBook,
+                                    sm.isPlaying(),
+                                    sm.getCurrentPositionMs(),
+                                    sm.getTotalDurationMs()
+                            );
+                        }
+                    });
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "Background chapter refresh failed", t);
             }
         }).start();
     }

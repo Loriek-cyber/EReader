@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
@@ -36,6 +37,7 @@ import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.M4BParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
+import com.logininc.ereader.util.PermissionHelper;
 import com.logininc.ereader.util.ThemeHelper;
 import com.logininc.ereader.util.UiSessionHelper;
 
@@ -45,6 +47,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class AudiobooksActivity extends AppCompatActivity {
+
+    private static final String TAG = "AudiobooksActivity";
+    private static boolean permissionPrompted = false;
 
     private TitleDao titleDao;
     private SettingsDao settingsDao;
@@ -80,7 +85,7 @@ public class AudiobooksActivity extends AppCompatActivity {
     private PlaybackSessionManager.SessionListener heroSessionListener;
 
     private final ActivityResultLauncher<String[]> openAudioLauncher =
-            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+            registerForActivityResult(new PermissionHelper.PersistableOpenDocument(), uri -> {
                 if (uri != null) {
                     importPickedAudio(uri);
                 }
@@ -98,6 +103,10 @@ public class AudiobooksActivity extends AppCompatActivity {
 
         titleDao = new TitleDao(this);
         bindViews();
+        if (!permissionPrompted && !PermissionHelper.hasAllRequiredPermissions(this)) {
+            permissionPrompted = true;
+            PermissionHelper.requestMissingPermissions(this);
+        }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -217,23 +226,28 @@ public class AudiobooksActivity extends AppCompatActivity {
     }
 
     private void importPickedAudio(@NonNull Uri uri) {
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-        }
+        PermissionHelper.takePersistableReadPermission(this, uri);
         String name = FileScanner.queryDisplayName(this, uri);
-        String mime = getContentResolver().getType(uri);
+        String mime = PermissionHelper.safeGetMimeType(this, uri);
         if (!FileScanner.isAudioFile(name) && !M4BParser.isM4bOrAudioMime(mime)) {
             Toast.makeText(this, R.string.settings_audio_formats, Toast.LENGTH_SHORT).show();
             return;
         }
         ioExecutor.execute(() -> {
-            Title imported = FileScanner.importSingleUri(getApplicationContext(), uri);
+            Title imported = null;
+            try {
+                imported = FileScanner.importSingleUri(getApplicationContext(), uri);
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to import audiobook: " + uri, t);
+            }
+            Title finalImported = imported;
             runOnUiThread(() -> {
-                if (imported != null) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (finalImported != null) {
                     refreshAudiobooks();
-                    NavigationFlowHelper.openTitle(this, imported);
+                    NavigationFlowHelper.openTitle(this, finalImported);
                 } else {
                     Toast.makeText(this, R.string.player_audio_error, Toast.LENGTH_SHORT).show();
                 }

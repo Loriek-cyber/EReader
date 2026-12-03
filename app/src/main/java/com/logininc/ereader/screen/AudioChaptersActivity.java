@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -57,6 +58,7 @@ import java.util.Set;
 
 public class AudioChaptersActivity extends AppCompatActivity {
 
+    private static final String TAG = "AudioChaptersActivity";
     private static final int TAB_CHAPTERS = 0;
     private static final int TAB_BOOKMARKS = 1;
     private static final int TAB_NOTES = 2;
@@ -308,13 +310,17 @@ public class AudioChaptersActivity extends AppCompatActivity {
             attemptedChapterRefresh = true;
             final AudioBook targetBook = audioBook;
             new Thread(() -> {
-                if (FileScanner.refreshAudiobookChaptersIfNeeded(getApplicationContext(), targetBook)) {
-                    PlaybackSessionManager.getInstance().invalidateChapterCache(targetBook.getId());
-                    runOnUiThread(() -> {
-                        if (!isFinishing() && !isDestroyed()) {
-                            loadAndRender();
-                        }
-                    });
+                try {
+                    if (FileScanner.refreshAudiobookChaptersIfNeeded(getApplicationContext(), targetBook)) {
+                        PlaybackSessionManager.getInstance().invalidateChapterCache(targetBook.getId());
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                loadAndRender();
+                            }
+                        });
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "Background chapter refresh failed", t);
                 }
             }).start();
         }
@@ -534,16 +540,21 @@ public class AudioChaptersActivity extends AppCompatActivity {
         }
         final AudioBook target = audioBook;
         new Thread(() -> {
-            MetadataJsonParser.ApplyResult res =
-                    FileScanner.reloadAudiobookEmbeddedMetadata(getApplicationContext(), target);
+            MetadataJsonParser.ApplyResult res = new MetadataJsonParser.ApplyResult(false, 0);
+            try {
+                res = FileScanner.reloadAudiobookEmbeddedMetadata(getApplicationContext(), target);
+            } catch (Throwable t) {
+                Log.w(TAG, "Failed to reload embedded metadata", t);
+            }
+            MetadataJsonParser.ApplyResult finalRes = res;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                if (res.success) {
+                if (finalRes.success) {
                     Toast.makeText(
                             this,
-                            getString(R.string.metadata_file_reloaded_fmt, res.chapterCount),
+                            getString(R.string.metadata_file_reloaded_fmt, finalRes.chapterCount),
                             Toast.LENGTH_SHORT
                     ).show();
                     loadAndRender();

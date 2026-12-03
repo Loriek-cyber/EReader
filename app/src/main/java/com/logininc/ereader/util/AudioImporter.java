@@ -81,13 +81,17 @@ public final class AudioImporter {
 
         SettingsDao settingsDao = new SettingsDao(context);
         if (SettingsDao.METADATA_SOURCE_AUDNEXUS.equals(settingsDao.getAudioMetadataSource())) {
-            String query = audioBook.getAuthor().isEmpty()
-                    ? audioBook.getTitle()
-                    : audioBook.getTitle() + " " + audioBook.getAuthor();
-            String region = "en".equalsIgnoreCase(settingsDao.getLanguageTag()) ? "us" : "it";
-            List<AudnexusClient.SearchCandidate> candidates = AudnexusClient.search(query, region);
-            if (!candidates.isEmpty()) {
-                AudnexusClient.fetchAndApply(context, audioBook, candidates.get(0).asin, region);
+            try {
+                String query = audioBook.getAuthor().isEmpty()
+                        ? audioBook.getTitle()
+                        : audioBook.getTitle() + " " + audioBook.getAuthor();
+                String region = "en".equalsIgnoreCase(settingsDao.getLanguageTag()) ? "us" : "it";
+                List<AudnexusClient.SearchCandidate> candidates = AudnexusClient.search(query, region);
+                if (!candidates.isEmpty()) {
+                    AudnexusClient.fetchAndApply(context, audioBook, candidates.get(0).asin, region);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "Auto Audnexus lookup failed", t);
             }
         }
         return audioBook;
@@ -209,8 +213,8 @@ public final class AudioImporter {
     private static M4BParser.M4bMetadata extractMetadataQuietly(@NonNull Context context, @NonNull Uri uri) {
         try {
             return new M4BParser().parseM4bMetadata(context, uri).get(15, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            Log.w(TAG, "M4B metadata extraction failed for " + uri, e);
+        } catch (Throwable t) {
+            Log.w(TAG, "M4B metadata extraction failed for " + uri, t);
             return null;
         }
     }

@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
@@ -45,6 +46,7 @@ import java.util.concurrent.Executors;
 
 public class LibraryActivity extends AppCompatActivity {
 
+    private static final String TAG = "LibraryActivity";
     private static boolean permissionPromptShown = false;
 
     private TitleDao titleDao;
@@ -75,7 +77,7 @@ public class LibraryActivity extends AppCompatActivity {
     private PlaybackSessionManager.SessionListener miniPlayerListener;
 
     private final ActivityResultLauncher<String[]> openEbookLauncher =
-            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+            registerForActivityResult(new PermissionHelper.PersistableOpenDocument(), uri -> {
                 if (uri != null) {
                     importPickedEbook(uri);
                 }
@@ -201,23 +203,28 @@ public class LibraryActivity extends AppCompatActivity {
     }
 
     private void importPickedEbook(@NonNull Uri uri) {
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-        }
+        PermissionHelper.takePersistableReadPermission(this, uri);
         String name = FileScanner.queryDisplayName(this, uri);
-        String mime = getContentResolver().getType(uri);
+        String mime = PermissionHelper.safeGetMimeType(this, uri);
         if (!FileScanner.isEbookFile(name) && !FileScanner.isAudioFile(name) && !M4BParser.isM4bOrAudioMime(mime)) {
             Toast.makeText(this, R.string.settings_ebook_formats, Toast.LENGTH_SHORT).show();
             return;
         }
         ioExecutor.execute(() -> {
-            Title imported = FileScanner.importSingleUri(getApplicationContext(), uri);
+            Title imported = null;
+            try {
+                imported = FileScanner.importSingleUri(getApplicationContext(), uri);
+            } catch (Throwable t) {
+                Log.e(TAG, "Failed to import title: " + uri, t);
+            }
+            Title finalImported = imported;
             runOnUiThread(() -> {
-                if (imported != null) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (finalImported != null) {
                     refreshLibrary();
-                    NavigationFlowHelper.openTitle(this, imported);
+                    NavigationFlowHelper.openTitle(this, finalImported);
                 } else {
                     Toast.makeText(this, R.string.reader_file_error, Toast.LENGTH_SHORT).show();
                 }
