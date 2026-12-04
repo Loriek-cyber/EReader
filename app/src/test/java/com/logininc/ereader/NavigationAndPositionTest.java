@@ -8,12 +8,14 @@ import com.logininc.ereader.model.AudioBook;
 import com.logininc.ereader.model.Book;
 import com.logininc.ereader.model.Chapter;
 import com.logininc.ereader.model.Title;
+import com.logininc.ereader.service.AudioChapterTracker;
 import com.logininc.ereader.service.BluetoothReconnectWatcher;
 import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.service.SleepTimerController;
 import com.logininc.ereader.util.ChapterTreeHelper;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.M4BParser;
+import com.logininc.ereader.util.MiniPlayerSwipeHelper;
 import com.logininc.ereader.util.Mp4ChapterParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
 
@@ -27,6 +29,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 public class NavigationAndPositionTest {
@@ -280,5 +283,68 @@ public class NavigationAndPositionTest {
         assertFalse(BluetoothReconnectWatcher.isBluetoothOutputType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER));
         assertFalse(BluetoothReconnectWatcher.isBluetoothOutputType(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE));
         assertFalse(BluetoothReconnectWatcher.isBluetoothOutputType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES));
+    }
+
+    @Test
+    public void audioChapterTrackerFindsTimedAndZeroDurationChaptersByPosition() {
+        List<Chapter> timed = Arrays.asList(
+                new Chapter(1, 1, 0, 1, 0, 0, "Ch 1", "", "", "", "", "", "", 0L, 60_000L, 0, false),
+                new Chapter(2, 1, 0, 2, 0, 1, "Ch 2", "", "", "", "", "", "", 60_000L, 60_000L, 0, false),
+                new Chapter(3, 1, 0, 3, 0, 2, "Ch 3", "", "", "", "", "", "", 120_000L, 60_000L, 0, false)
+        );
+        Chapter c1 = AudioChapterTracker.findChapterAtPosition(timed, 15_000L);
+        Chapter c2 = AudioChapterTracker.findChapterAtPosition(timed, 60_000L);
+        Chapter c3 = AudioChapterTracker.findChapterAtPosition(timed, 175_000L);
+        assertNotNull(c1);
+        assertNotNull(c2);
+        assertNotNull(c3);
+        assertEquals(1, c1.getChapterIndex());
+        assertEquals(2, c2.getChapterIndex());
+        assertEquals(3, c3.getChapterIndex());
+
+        List<Chapter> zeroDur = Arrays.asList(
+                new Chapter(1, 1, 0, 1, 0, 0, "Ch 1", "", "", "", "", "", "", 0L, 0L, 0, false),
+                new Chapter(2, 1, 0, 2, 0, 1, "Ch 2", "", "", "", "", "", "", 45_000L, 0L, 0, false),
+                new Chapter(3, 1, 0, 3, 0, 2, "Ch 3", "", "", "", "", "", "", 90_000L, 0L, 0, false)
+        );
+        assertEquals(1, AudioChapterTracker.findChapterAtPosition(zeroDur, 20_000L).getChapterIndex());
+        assertEquals(2, AudioChapterTracker.findChapterAtPosition(zeroDur, 50_000L).getChapterIndex());
+        assertEquals(3, AudioChapterTracker.findChapterAtPosition(zeroDur, 95_000L).getChapterIndex());
+    }
+
+    @Test
+    public void chapterSeekTargetClampsOutOfBoundsToStartAndPreservesInBounds() {
+        assertEquals(75_000L, PlaybackSessionManager.resolveChapterSeekTargetMs(75_000L, 60_000L, 60_000L));
+        assertEquals(60_000L, PlaybackSessionManager.resolveChapterSeekTargetMs(10_000L, 60_000L, 60_000L));
+        assertEquals(60_000L, PlaybackSessionManager.resolveChapterSeekTargetMs(120_000L, 60_000L, 60_000L));
+        assertEquals(125_000L, PlaybackSessionManager.resolveChapterSeekTargetMs(125_000L, 120_000L, 0L));
+    }
+
+    @Test
+    public void miniPlayerSwipeClassifierSupportsAudioAndEbookGestures() {
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.DISMISS,
+                MiniPlayerSwipeHelper.classifySwipe(true, false, 120f, 100f, 900f, 2f)
+        );
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.EXPAND,
+                MiniPlayerSwipeHelper.classifySwipe(true, false, -80f, -200f, 900f, 2f)
+        );
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.NEXT_CHAPTER,
+                MiniPlayerSwipeHelper.classifySwipe(true, true, -140f, -300f, 900f, 2f)
+        );
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.PREV_CHAPTER,
+                MiniPlayerSwipeHelper.classifySwipe(true, true, 140f, 300f, 900f, 2f)
+        );
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.DISMISS,
+                MiniPlayerSwipeHelper.classifySwipe(false, true, -350f, -400f, 900f, 2f)
+        );
+        assertEquals(
+                MiniPlayerSwipeHelper.SwipeAction.NONE,
+                MiniPlayerSwipeHelper.classifySwipe(true, true, 20f, 100f, 900f, 2f)
+        );
     }
 }

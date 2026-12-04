@@ -684,6 +684,10 @@ public class EbookReaderActivity extends AppCompatActivity {
     private void completeCurrentChapterAndAdvance() {
         saveHandler.removeCallbacks(debouncedSaveRunnable);
         chapterDao.updateChapterProgress(book.getId(), currentChapterIndex, 100, true);
+        if (currentChapter != null) {
+            currentChapter.setProgressPercent(100);
+            currentChapter.setCompleted(true);
+        }
 
         int nextLeaf = ChapterTreeHelper.findNextLeafIndex(chapterTreeRoots, currentChapterIndex);
         if (nextLeaf > 0) {
@@ -717,7 +721,7 @@ public class EbookReaderActivity extends AppCompatActivity {
 
     private void saveCurrentReadingPosition() {
         saveHandler.removeCallbacks(debouncedSaveRunnable);
-        if (book == null) {
+        if (book == null || (Title.STATUS_COMPLETED.equals(book.getStatus()) && book.isCurrentChapterCompleted())) {
             return;
         }
         if (!isRestoringPosition) {

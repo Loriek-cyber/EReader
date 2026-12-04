@@ -23,7 +23,7 @@ import java.util.concurrent.Executor;
  * Tracks leaf audio chapter boundaries, metadata snapshots for Media3 notifications,
  * and position-to-chapter synchronization.
  */
-class AudioChapterTracker {
+public class AudioChapterTracker {
 
     static final class SyncOutcome {
         final boolean chapterChanged;
@@ -101,14 +101,47 @@ class AudioChapterTracker {
 
     @Nullable
     Chapter findChapterAtPosition(@Nullable Context context, int titleId, long positionMs) {
-        for (Chapter ch : getLeafChapters(context, titleId)) {
-            long start = ch.getAudioStartMs();
-            long end = start + ch.getAudioDurationMs();
-            if (positionMs >= start && (ch.getAudioDurationMs() <= 0 || positionMs < end)) {
+        return findChapterAtPosition(getLeafChapters(context, titleId), positionMs);
+    }
+
+    @Nullable
+    public static Chapter findChapterAtPosition(@NonNull List<Chapter> chapters, long positionMs) {
+        if (chapters.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < chapters.size(); i++) {
+            Chapter ch = chapters.get(i);
+            long start = Math.max(0L, ch.getAudioStartMs());
+            long end = resolveChapterEndMs(chapters, i, start, ch.getAudioDurationMs());
+            if (positionMs >= start && positionMs < end) {
                 return ch;
             }
         }
-        return null;
+        for (int i = chapters.size() - 1; i >= 0; i--) {
+            Chapter ch = chapters.get(i);
+            if (positionMs >= Math.max(0L, ch.getAudioStartMs())) {
+                return ch;
+            }
+        }
+        return chapters.get(0);
+    }
+
+    private static long resolveChapterEndMs(
+            @NonNull List<Chapter> chapters,
+            int index,
+            long startMs,
+            long durationMs
+    ) {
+        if (durationMs > 0L) {
+            return startMs + durationMs;
+        }
+        if (index + 1 < chapters.size()) {
+            long nextStart = Math.max(0L, chapters.get(index + 1).getAudioStartMs());
+            if (nextStart > startMs) {
+                return nextStart;
+            }
+        }
+        return Long.MAX_VALUE;
     }
 
     boolean syncCurrentChapterOnSeek(@Nullable Context context, @NonNull AudioBook audioBook, long positionMs) {
@@ -185,9 +218,12 @@ class AudioChapterTracker {
 
         boolean chapterChanged = false;
         Chapter current = activeCh;
-        if (activeCh != null && activeCh.getAudioDurationMs() > 0 && activeListPos >= 0) {
-            long chEnd = activeCh.getAudioStartMs() + activeCh.getAudioDurationMs();
-            if (currentMs >= chEnd && activeListPos < chapters.size() - 1) {
+        if (activeCh != null && currentMs < Math.max(0L, activeCh.getAudioStartMs())) {
+            current = findChapterAtPosition(chapters, currentMs);
+        } else if (activeCh != null && activeListPos >= 0 && activeListPos < chapters.size() - 1) {
+            long chEnd = resolveChapterEndMs(
+                    chapters, activeListPos, Math.max(0L, activeCh.getAudioStartMs()), activeCh.getAudioDurationMs());
+            if (currentMs >= chEnd) {
                 current = advancePastFinishedChapter(context, dbExecutor, audioBook, chapters, activeListPos, currentMs);
                 chapterChanged = true;
                 if (!new SettingsDao(context).isAudioAutoAdvanceChapter()) {
@@ -257,8 +293,9 @@ class AudioChapterTracker {
         Chapter nextChapter = chapters.get(activeListPos + 1);
         for (int i = activeListPos + 1; i < chapters.size(); i++) {
             Chapter candidate = chapters.get(i);
-            long end = candidate.getAudioStartMs() + candidate.getAudioDurationMs();
-            if (candidate.getAudioDurationMs() > 0 && currentMs >= end && i < chapters.size() - 1) {
+            long end = resolveChapterEndMs(
+                    chapters, i, Math.max(0L, candidate.getAudioStartMs()), candidate.getAudioDurationMs());
+            if (i < chapters.size() - 1 && currentMs >= end) {
                 markChapterCompleteAsync(context, dbExecutor, audioBook.getId(), candidate);
             } else {
                 nextChapter = candidate;

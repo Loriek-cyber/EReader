@@ -276,6 +276,12 @@ public class PlaybackSessionManager {
         return Math.max(floor, currentPositionMs - (rewindSeconds * 1000L));
     }
 
+    public static long resolveChapterSeekTargetMs(long savedPosMs, long chStartMs, long chDurationMs) {
+        long start = Math.max(0L, chStartMs);
+        long end = chDurationMs > 0L ? start + chDurationMs : Long.MAX_VALUE;
+        return (savedPosMs < start || savedPosMs >= end) ? start : savedPosMs;
+    }
+
     public void skipNextResumeRewind() {
         skipNextResumeRewind = true;
     }
@@ -358,7 +364,7 @@ public class PlaybackSessionManager {
         }
         if (switchingChapter) {
             skipNextResumeRewind = true;
-            seekToChapterStartIfOutOfRange(audioBook, chapterIndex);
+            seekPlayerToChapterPosition(audioBook, chapterIndex);
             refreshMediaItemMetadata(audioBook, true);
         }
         if (startPlaying && !playing) {
@@ -490,12 +496,21 @@ public class PlaybackSessionManager {
     }
 
     public void shiftChapter(@NonNull Context context, int delta) {
+        initAppContext(context);
+        if (activeTitle == null) {
+            restoreIfNeeded(appContext);
+        }
         if (activeTitle == null) {
             return;
         }
-        initAppContext(context);
-        int current = activeTitle.getCurrentChapter();
         List<Chapter> flat = new ChapterDao(appContext).getChapterSummariesForTitle(activeTitle.getId());
+        if (flat.isEmpty()) {
+            return;
+        }
+        if (flat.size() > activeTitle.getLenChapters()) {
+            activeTitle.setLenChapters(flat.size());
+        }
+        int current = activeTitle.getCurrentChapter();
         List<Chapter> roots = ChapterDao.buildTreeFromFlat(flat);
         int target = delta > 0
                 ? ChapterTreeHelper.findNextLeafIndex(roots, current)
@@ -506,16 +521,26 @@ public class PlaybackSessionManager {
     }
 
     public void jumpToChapter(@NonNull Context context, int chapterIndex) {
+        initAppContext(context);
+        if (activeTitle == null) {
+            restoreIfNeeded(appContext);
+        }
         if (activeTitle == null) {
             return;
         }
-        initAppContext(context);
-        int clamped = Math.max(1, Math.min(activeTitle.getLenChapters(), chapterIndex));
-        activeTitle.setCurrentChapter(clamped);
+        ChapterDao chapterDao = new ChapterDao(appContext);
+        int requested = Math.max(1, chapterIndex);
+        Chapter ch = chapterDao.getChapter(activeTitle.getId(), requested);
+        int targetIdx = ch != null
+                ? ch.getChapterIndex()
+                : Math.max(1, Math.min(Math.max(1, activeTitle.getLenChapters()), requested));
+        if (targetIdx > activeTitle.getLenChapters()) {
+            activeTitle.setLenChapters(targetIdx);
+        }
+        skipNextResumeRewind = true;
+        activeTitle.setCurrentChapter(targetIdx);
         activeTitle.setCurrentChapterCompleted(false);
         activeTitle.setStatus(Title.STATUS_IN_PROGRESS);
-        ChapterDao chapterDao = new ChapterDao(appContext);
-        Chapter ch = chapterDao.getChapter(activeTitle.getId(), clamped);
         if (activeTitle instanceof AudioBook && ch != null) {
             long startMs = Math.max(0L, ch.getAudioStartMs());
             AudioBook audioBook = (AudioBook) activeTitle;
@@ -527,7 +552,7 @@ public class PlaybackSessionManager {
                 audioBook.setProgressPercent(computeProgressPercent(startMs, audioBook.getTotalDurationMs()));
             }
             if (!ch.isCompleted()) {
-                chapterDao.updateChapterProgress(audioBook.getId(), clamped, 0, false);
+                chapterDao.updateChapterProgress(audioBook.getId(), targetIdx, 0, false);
             }
             refreshMediaItemMetadata(audioBook, true);
         }
@@ -678,20 +703,27 @@ public class PlaybackSessionManager {
         notifyListeners();
     }
 
-    private void seekToChapterStartIfOutOfRange(@NonNull AudioBook audioBook, int chapterIndex) {
+    private void seekPlayerToChapterPosition(@NonNull AudioBook audioBook, int chapterIndex) {
         if (appContext == null) {
             return;
         }
         Chapter ch = new ChapterDao(appContext).getChapter(audioBook.getId(), Math.max(1, chapterIndex));
-        if (ch == null) {
-            return;
+        long targetMs = ch != null
+                ? resolveChapterSeekTargetMs(audioBook.getCurrentPositionMs(), ch.getAudioStartMs(), ch.getAudioDurationMs())
+                : Math.max(0L, audioBook.getCurrentPositionMs());
+        long total = Math.max(exoPlayer != null ? exoPlayer.getDuration() : 0L, audioBook.getTotalDurationMs());
+        if (total > 0L) {
+            targetMs = Math.min(total, targetMs);
         }
-        long chStart = ch.getAudioStartMs();
-        long chEnd = chStart + ch.getAudioDurationMs();
-        long pos = audioBook.getCurrentPositionMs();
-        if (pos < chStart || (ch.getAudioDurationMs() > 0 && pos >= chEnd)) {
-            seekToMs(chStart);
+        if (exoPlayer != null && audioPrepared) {
+            exoPlayer.seekTo(targetMs);
         }
+        audioBook.setCurrentPositionMs(targetMs);
+        if (total > 0L) {
+            audioBook.setTotalDurationMs(total);
+            audioBook.setProgressPercent(computeProgressPercent(targetMs, total));
+        }
+        new TitleDao(appContext).update(audioBook);
     }
 
     private void handleAudioTrackCompleted() {

@@ -113,21 +113,48 @@ public final class UiSessionHelper {
         TextView tvSubtitle = activity.findViewById(R.id.tvMiniSubtitle);
         ImageButton btnRewind = activity.findViewById(R.id.btnMiniRewind);
         ImageButton btnPlayPause = activity.findViewById(R.id.btnMiniPlayPause);
-        ImageButton btnStop = activity.findViewById(R.id.btnMiniStop);
 
         PlaybackSessionManager sessionManager = PlaybackSessionManager.getInstance();
         sessionManager.restoreIfNeeded(activity);
 
+        Runnable openPlayerAction = () -> {
+            Title active = sessionManager.getActiveTitle();
+            if (active != null) {
+                Title fresh = new TitleDao(activity).getById(active.getId());
+                Title targetTitle = fresh != null ? fresh : active;
+                NavigationFlowHelper.openReaderOrPlayer(activity, targetTitle, targetTitle.getCurrentChapter());
+                if (activity instanceof EbookChaptersActivity || activity instanceof AudioChaptersActivity) {
+                    activity.finish();
+                }
+            }
+        };
+
         if (miniBar != null) {
-            miniBar.setOnClickListener(v -> {
-                Title active = sessionManager.getActiveTitle();
-                if (active != null) {
-                    Title fresh = new TitleDao(activity).getById(active.getId());
-                    Title targetTitle = fresh != null ? fresh : active;
-                    NavigationFlowHelper.openReaderOrPlayer(activity, targetTitle, targetTitle.getCurrentChapter());
-                    if (activity instanceof EbookChaptersActivity || activity instanceof AudioChaptersActivity) {
-                        activity.finish();
-                    }
+            miniBar.setOnClickListener(v -> openPlayerAction.run());
+            MiniPlayerSwipeHelper.attach(miniBar, new MiniPlayerSwipeHelper.Callbacks() {
+                @Override
+                public boolean isAudioSession() {
+                    return sessionManager.getActiveTitle() instanceof AudioBook;
+                }
+
+                @Override
+                public void onExpand() {
+                    openPlayerAction.run();
+                }
+
+                @Override
+                public void onDismiss() {
+                    sessionManager.stopAndClearSession(activity);
+                }
+
+                @Override
+                public void onNextChapter() {
+                    sessionManager.shiftChapter(activity, 1);
+                }
+
+                @Override
+                public void onPrevChapter() {
+                    sessionManager.shiftChapter(activity, -1);
                 }
             });
         }
@@ -136,9 +163,6 @@ public final class UiSessionHelper {
         }
         if (btnPlayPause != null) {
             btnPlayPause.setOnClickListener(v -> sessionManager.togglePlayPause(activity));
-        }
-        if (btnStop != null) {
-            btnStop.setOnClickListener(v -> sessionManager.stopAndClearSession(activity));
         }
 
         PlaybackSessionManager.SessionListener listener = (activeTitle, isPlaying, positionMs, durationMs) ->
@@ -175,6 +199,12 @@ public final class UiSessionHelper {
         if (activeTitle == null) {
             miniBar.setVisibility(View.GONE);
             return;
+        }
+        if (miniBar.getVisibility() != View.VISIBLE) {
+            miniBar.animate().cancel();
+            miniBar.setTranslationX(0f);
+            miniBar.setTranslationY(0f);
+            miniBar.setAlpha(1f);
         }
         miniBar.setVisibility(View.VISIBLE);
         boolean isAudio = activeTitle instanceof AudioBook;

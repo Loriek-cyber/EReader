@@ -361,7 +361,11 @@ public class AudioPlayerActivity extends AppCompatActivity {
     }
 
     private void shiftChapter(int delta) {
-        PlaybackSessionManager.getInstance().shiftChapter(this, delta);
+        PlaybackSessionManager sm = PlaybackSessionManager.getInstance();
+        if (audioBook != null && (sm.getActiveTitle() == null || sm.getActiveTitle().getId() != audioBook.getId())) {
+            sm.startOrSwitchSession(this, audioBook, audioBook.getCurrentChapter(), false);
+        }
+        sm.shiftChapter(this, delta);
     }
 
     private void showAddBookmarkOrNoteDialog() {

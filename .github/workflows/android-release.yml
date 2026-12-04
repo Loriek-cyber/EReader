@@ -13,14 +13,19 @@ on:
         description: 'Version tag/name (es. 1.0.1 o v1.0.1, opzionale)'
         required: false
         type: string
+      seed:
+        description: 'Random media generator seed (opzionale)'
+        required: false
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build, Test & Publish Release APK
+    name: Build, Verify & Publish Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -71,15 +76,102 @@ jobs:
             echo "Using repository release keystore (keystore/ereader-release.jks)."
           fi
 
-      - name: Run unit tests & build release APK
+      - name: Ensure ffmpeg and python3 are available
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "ERROR: python3 is required on the runner" >&2
+            exit 1
+          fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Generate random audiobook, ebook & metadata fixtures
+        env:
+          INPUT_SEED: ${{ github.event.inputs.seed }}
+        run: |
+          chmod +x scripts/generate_random_media.py scripts/verify_release_apk.sh
+          FIXTURES_ROOT="$RUNNER_TEMP/ci_fixtures_assets"
+          FIXTURES_DIR="$FIXTURES_ROOT/ci_fixtures"
+          mkdir -p "$FIXTURES_DIR"
+          if [ -n "${INPUT_SEED:-}" ]; then
+            python3 scripts/generate_random_media.py \
+              --output-dir "$FIXTURES_DIR" \
+              --seed "$INPUT_SEED" \
+              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
+          else
+            python3 scripts/generate_random_media.py \
+              --output-dir "$FIXTURES_DIR" \
+              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
+          fi
+          cat "$RUNNER_TEMP/ci_fixtures_summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run unit tests (including random media parser validation)
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease
+          ./gradlew testDebugUnitTest \
+            -PciFixturesDir="$RUNNER_TEMP/ci_fixtures_assets/ci_fixtures" \
+            -PciFixturesRequired=true
+
+      - name: Build clean release APK & lock checksum
+        run: |
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/tested-release.apk"
+          RELEASE_APK_SHA256="$(sha256sum "$RUNNER_TEMP/tested-release.apk" | awk '{print $1}')"
+          echo "RELEASE_APK_SHA256=${RELEASE_APK_SHA256}" >> "$GITHUB_ENV"
+          echo "Locked release APK SHA-256: ${RELEASE_APK_SHA256}"
+
+      - name: Build release-signed E2E verification test APK
+        run: |
+          ./gradlew -PtestBuildType=release \
+            -PciFixturesAssetsDir="$RUNNER_TEMP/ci_fixtures_assets" \
+            assembleReleaseAndroidTest
+
+      - name: Enable KVM permissions
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm || true
+          fi
+
+      - name: Verify generated release APK on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 2048M
+          heap-size: 512M
+          disable-animations: true
+          emulator-boot-timeout: 300
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/verify_release_apk.sh "$RUNNER_TEMP/tested-release.apk" "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk" "$RUNNER_TEMP/e2e-instrumentation.log"
+
+      - name: Upload verification logs & manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verification-report-${{ env.RELEASE_TAG }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures/manifest.json
+            ${{ runner.temp }}/e2e-instrumentation.log
 
       - name: Prepare Obtainium release assets
         run: |
+          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/tested-release.apk" | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$RELEASE_APK_SHA256" ]; then
+            echo "ERROR: Verified APK checksum changed ($ACTUAL_SHA != $RELEASE_APK_SHA256)" >&2
+            exit 1
+          fi
           APK_NAME="EReader-v${VERSION_NAME}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+          cp "$RUNNER_TEMP/tested-release.apk" "${APK_NAME}"
           sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
 
       - name: Publish GitHub Release

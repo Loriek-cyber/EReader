@@ -22,6 +22,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    testBuildType = providers.gradleProperty("testBuildType").orElse("debug").get()
+
+    val ciFixturesAssetsDir = providers.gradleProperty("ciFixturesAssetsDir").orNull
+    if (!ciFixturesAssetsDir.isNullOrBlank()) {
+        sourceSets.getByName("androidTest").assets.srcDir(ciFixturesAssetsDir)
+    }
+
     signingConfigs {
         create("release") {
             val keystorePath = System.getenv("KEYSTORE_FILE") ?: project.findProperty("KEYSTORE_FILE")?.toString()
@@ -62,8 +69,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    val ciFixturesDir = providers.gradleProperty("ciFixturesDir").orNull
+    val ciFixturesRequired = providers.gradleProperty("ciFixturesRequired").orNull
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.all { test ->
+            if (!ciFixturesDir.isNullOrBlank()) {
+                test.systemProperty("ci.fixtures.dir", ciFixturesDir)
+                test.inputs.dir(ciFixturesDir)
+            }
+            if (!ciFixturesRequired.isNullOrBlank()) {
+                test.systemProperty("ci.fixtures.required", ciFixturesRequired)
+            }
+        }
     }
 }
 
