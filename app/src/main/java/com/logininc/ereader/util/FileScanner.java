@@ -61,6 +61,16 @@ public final class FileScanner {
         return lower.endsWith(".epub") || lower.endsWith(".pdf");
     }
 
+    public static boolean isEbookMime(@Nullable String mimeType) {
+        if (mimeType == null) {
+            return false;
+        }
+        String lower = mimeType.toLowerCase(Locale.ROOT);
+        return "application/epub+zip".equals(lower)
+                || "application/epub".equals(lower)
+                || "application/pdf".equals(lower);
+    }
+
     public static boolean isAudioFile(@Nullable String fileName) {
         if (fileName == null) {
             return false;
@@ -77,18 +87,36 @@ public final class FileScanner {
 
     @Nullable
     public static Title importSingleUri(@NonNull Context context, @NonNull Uri uri) {
+        return importSingleUri(context, uri, null, null);
+    }
+
+    @Nullable
+    public static Title importSingleUri(
+            @NonNull Context context,
+            @NonNull Uri uri,
+            @Nullable String preferredDisplayName,
+            @Nullable String fallbackMime
+    ) {
         TitleDao titleDao = new TitleDao(context);
         Title existing = titleDao.findByContentUri(uri);
         if (existing != null) {
             return existing;
         }
 
-        String displayName = queryDisplayName(context, uri);
-        String mime = context.getContentResolver().getType(uri);
+        String displayName = (preferredDisplayName != null && !preferredDisplayName.trim().isEmpty())
+                ? preferredDisplayName.trim()
+                : queryDisplayName(context, uri);
+        String mime = PermissionHelper.safeGetMimeType(context, uri);
+        if ((mime == null || mime.trim().isEmpty() || "application/octet-stream".equalsIgnoreCase(mime.trim()))
+                && fallbackMime != null && !fallbackMime.trim().isEmpty()) {
+            mime = fallbackMime.trim();
+        }
         String lowerName = displayName.toLowerCase(Locale.ROOT);
         String lowerMime = mime != null ? mime.toLowerCase(Locale.ROOT) : "";
 
-        if (lowerName.endsWith(".epub") || "application/epub+zip".equals(lowerMime)) {
+        if (lowerName.endsWith(".epub")
+                || "application/epub+zip".equals(lowerMime)
+                || "application/epub".equals(lowerMime)) {
             return EpubImporter.importEpub(context, uri, displayName, titleDao);
         }
         if (lowerName.endsWith(".pdf") || "application/pdf".equals(lowerMime)) {

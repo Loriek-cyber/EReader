@@ -262,4 +262,26 @@
     <string name="action_cancel">Annulla</string>
     <string name="action_delete">Elimina</string>
     <string name="action_close">Chiudi</string>
+
+    <!-- Index Toolbar, Audio Player Gestures & Reader Reading Guide -->
+    <string name="cd_search_index">Cerca nell\'indice</string>
+    <string name="cd_reading_guide">Attiva o disattiva segna-lettura</string>
+    <string name="index_search_bookmarks_hint">Cerca segnalibri…</string>
+    <string name="index_search_notes_hint">Cerca note…</string>
+    <string name="reader_guide_label">Segna-lettura</string>
+    <string name="reader_guide_off">Off</string>
+    <string name="reader_guide_mode_scroll">Scorri</string>
+    <string name="reader_guide_mode_pinned">Fisso</string>
+    <string name="reader_guide_enabled_toast">Segna-lettura attivo (trascina il cursore o scorri)</string>
+    <string name="reader_guide_disabled_toast">Segna-lettura disattivato</string>
+    <string name="reader_guide_pinned_toast">Segna-lettura fissato alla riga</string>
+    <string name="reader_guide_scroll_toast">Segna-lettura segue lo scorrimento</string>
+    <string name="reader_guide_jump_back">Torna al segno</string>
+    <string name="player_seek_back_15_badge">-15s</string>
+    <string name="player_seek_forward_30_badge">+30s</string>
+
+    <!-- External File Open Handler -->
+    <string name="external_open_loading">Apertura in EReader…</string>
+    <string name="external_open_unsupported">Formato non supportato. Usa file EPUB, PDF o M4B.</string>
+    <string name="external_open_error">Impossibile importare o aprire il file selezionato.</string>
 </resources>

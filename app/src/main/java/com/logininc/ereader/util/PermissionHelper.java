@@ -74,14 +74,23 @@ public final class PermissionHelper {
         }
     }
 
-    public static void takePersistableReadPermission(@NonNull Context context, @NonNull Uri uri) {
+    public static boolean tryTakePersistableReadPermission(@NonNull Context context, @NonNull Uri uri) {
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+            return false;
+        }
         try {
             ContentResolver resolver = context.getContentResolver();
             int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
             resolver.takePersistableUriPermission(uri, flags);
+            return true;
         } catch (RuntimeException ignored) {
-            // Some document providers only grant temporary read permission or throw UnsupportedOperationException.
+            // Some document providers only grant temporary read permission or throw SecurityException/UnsupportedOperationException.
+            return false;
         }
+    }
+
+    public static void takePersistableReadPermission(@NonNull Context context, @NonNull Uri uri) {
+        tryTakePersistableReadPermission(context, uri);
     }
 
     @Nullable

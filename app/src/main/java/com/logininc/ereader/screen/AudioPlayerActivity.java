@@ -2,7 +2,11 @@ package com.logininc.ereader.screen;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -12,8 +16,10 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.slider.Slider;
 import com.logininc.ereader.R;
@@ -27,10 +33,10 @@ import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.service.SleepTimerController;
-import com.logininc.ereader.util.ChapterTreeHelper;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.NavigationFlowHelper;
 import com.logininc.ereader.util.PermissionHelper;
+import com.logininc.ereader.util.PlayerGestureHelper;
 import com.logininc.ereader.util.ThemeHelper;
 import com.logininc.ereader.util.UiSessionHelper;
 
@@ -54,6 +60,7 @@ public class AudioPlayerActivity extends AppCompatActivity {
     private boolean attemptedChapterRefresh = false;
 
     private ImageView ivCover;
+    private TextView tvArtworkSeekFeedback;
     private TextView tvChapterPill;
     private TextView tvTitle;
     private TextView tvAuthor;
@@ -63,6 +70,12 @@ public class AudioPlayerActivity extends AppCompatActivity {
     private ImageButton btnPlayPause;
     private TextView tvSpeed;
     private TextView tvTimer;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    @Nullable
+    private Runnable hideSeekFeedbackRunnable;
+    @Nullable
+    private PlayerGestureHelper.SwipeDownCollapseController swipeDownController;
 
     private final PlaybackSessionManager.SessionListener sessionListener =
             new PlaybackSessionManager.SessionListener() {
@@ -206,14 +219,24 @@ public class AudioPlayerActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (swipeDownController != null) {
+            return swipeDownController.onDispatchTouchEvent(ev, super::dispatchTouchEvent);
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     private void bindViews() {
-        findViewById(R.id.btnPlayerCollapse).setOnClickListener(v -> finish());
-        findViewById(R.id.btnPlayerStop).setOnClickListener(v -> {
-            PlaybackSessionManager.getInstance().stopAndClearSession(this);
-            finish();
-        });
+        View playerRoot = findViewById(R.id.playerRoot);
+        View playerTopBar = findViewById(R.id.playerTopBar);
+        NestedScrollView scrollPlayer = findViewById(R.id.scrollAudioPlayer);
+        View artworkCard = findViewById(R.id.cardPlayerArtwork);
+        playerRoot.setTranslationY(0f);
+        playerRoot.setAlpha(1f);
 
         ivCover = findViewById(R.id.ivPlayerCover);
+        tvArtworkSeekFeedback = findViewById(R.id.tvArtworkSeekFeedback);
         tvChapterPill = findViewById(R.id.tvPlayerChapterPill);
         tvTitle = findViewById(R.id.tvPlayerTitle);
         tvAuthor = findViewById(R.id.tvPlayerAuthor);
@@ -224,6 +247,27 @@ public class AudioPlayerActivity extends AppCompatActivity {
         tvSpeed = findViewById(R.id.tvPlayerSpeed);
         tvTimer = findViewById(R.id.tvPlayerTimer);
 
+        swipeDownController = new PlayerGestureHelper.SwipeDownCollapseController(
+                playerRoot,
+                playerTopBar,
+                scrollPlayer,
+                sliderProgress,
+                () -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        finish();
+                        overridePendingTransition(0, 0);
+                    }
+                }
+        );
+
+        findViewById(R.id.btnPlayerCollapse).setOnClickListener(v -> {
+            if (swipeDownController != null) {
+                swipeDownController.animateCollapse();
+            } else {
+                finish();
+            }
+        });
+
         UiSessionHelper.loadCover(ivCover, audioBook.getCoverUri());
         tvTitle.setText(audioBook.getTitle());
         String authorOrNarrator = !audioBook.getNarrator().isEmpty()
@@ -232,6 +276,30 @@ public class AudioPlayerActivity extends AppCompatActivity {
         tvAuthor.setText(authorOrNarrator);
 
         findViewById(R.id.btnPlayerBookmark).setOnClickListener(v -> showAddBookmarkOrNoteDialog());
+
+        PlayerGestureHelper.attachArtworkGestures(artworkCard, new PlayerGestureHelper.ArtworkCallbacks() {
+            @Override
+            public void onNextChapter() {
+                shiftChapter(1);
+            }
+
+            @Override
+            public void onPrevChapter() {
+                shiftChapter(-1);
+            }
+
+            @Override
+            public void onDoubleTapSeekBack() {
+                PlaybackSessionManager.getInstance().seekByMs(-15_000L);
+                showArtworkSeekFeedback(R.string.player_seek_back_15_badge);
+            }
+
+            @Override
+            public void onDoubleTapSeekForward() {
+                PlaybackSessionManager.getInstance().seekByMs(30_000L);
+                showArtworkSeekFeedback(R.string.player_seek_forward_30_badge);
+            }
+        });
 
         findViewById(R.id.btnSkipBack15).setOnClickListener(v ->
                 PlaybackSessionManager.getInstance().seekByMs(-15_000L));
@@ -244,10 +312,12 @@ public class AudioPlayerActivity extends AppCompatActivity {
 
         findViewById(R.id.btnPlayerSpeed).setOnClickListener(v -> showSpeedDialog());
         findViewById(R.id.btnPlayerSleepTimer).setOnClickListener(v -> showSleepTimerDialog());
-        findViewById(R.id.btnPlayerChapters).setOnClickListener(v -> {
+        View.OnClickListener openChaptersListener = v -> {
             NavigationFlowHelper.openChapterSelector(this, audioBook);
             finish();
-        });
+        };
+        findViewById(R.id.btnPlayerChapters).setOnClickListener(openChaptersListener);
+        findViewById(R.id.btnPlayerChapterPill).setOnClickListener(openChaptersListener);
 
         sliderProgress.clearOnSliderTouchListeners();
         sliderProgress.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
@@ -300,8 +370,41 @@ public class AudioPlayerActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        uiHandler.removeCallbacksAndMessages(null);
         PlaybackSessionManager.getInstance().removeListener(sessionListener);
         PlaybackSessionManager.getInstance().persistCurrentState();
+    }
+
+    private void showArtworkSeekFeedback(@StringRes int textRes) {
+        if (tvArtworkSeekFeedback == null) {
+            return;
+        }
+        if (hideSeekFeedbackRunnable != null) {
+            uiHandler.removeCallbacks(hideSeekFeedbackRunnable);
+        }
+        tvArtworkSeekFeedback.animate().cancel();
+        tvArtworkSeekFeedback.setText(textRes);
+        tvArtworkSeekFeedback.setAlpha(0f);
+        tvArtworkSeekFeedback.setVisibility(View.VISIBLE);
+        tvArtworkSeekFeedback.animate()
+                .alpha(1f)
+                .setDuration(120L)
+                .start();
+        hideSeekFeedbackRunnable = () -> {
+            if (isFinishing() || isDestroyed() || tvArtworkSeekFeedback == null) {
+                return;
+            }
+            tvArtworkSeekFeedback.animate()
+                    .alpha(0f)
+                    .setDuration(220L)
+                    .withEndAction(() -> {
+                        if (tvArtworkSeekFeedback != null) {
+                            tvArtworkSeekFeedback.setVisibility(View.GONE);
+                        }
+                    })
+                    .start();
+        };
+        uiHandler.postDelayed(hideSeekFeedbackRunnable, 570L);
     }
 
     private void renderSessionState(

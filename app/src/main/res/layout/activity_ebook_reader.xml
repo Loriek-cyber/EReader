@@ -17,104 +17,19 @@
         android:alpha="0.5"
         android:background="@drawable/bg_ambient_glow" />
 
-    <LinearLayout
+    <!-- Base Canvas + Overlay Layer -->
+    <FrameLayout
+        android:id="@+id/readerCanvasContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <!-- Top Reader App Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/top_bar_height"
-            android:background="?attr/ereaderNavTranslucentBg"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="@dimen/space_md">
-
-            <ImageButton
-                android:id="@+id/btnReaderBack"
-                android:layout_width="@dimen/touch_target_min"
-                android:layout_height="@dimen/touch_target_min"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cd_back"
-                android:padding="12dp"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/ereaderTextPrimary" />
-
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/space_xs"
-                android:layout_weight="1">
-
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:id="@+id/btnChapterPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical|start"
-                    android:background="@drawable/bg_chip_default"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:minHeight="@dimen/touch_target_min"
-                    android:paddingHorizontal="@dimen/space_md"
-                    android:paddingVertical="@dimen/space_xs">
-
-                    <View
-                        android:id="@+id/dotChapterPill"
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:background="@drawable/bg_dot_primary"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <TextView
-                        android:id="@+id/tvReaderChapterPill"
-                        style="@style/TextAppearance.EReader.LabelMd"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="@dimen/space_sm"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="?attr/ereaderTextAccent"
-                        app:layout_constrainedWidth="true"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/ivChapterPillChevron"
-                        app:layout_constraintHorizontal_bias="0"
-                        app:layout_constraintStart_toEndOf="@id/dotChapterPill"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <ImageView
-                        android:id="@+id/ivChapterPillChevron"
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_expand_more"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:tint="?attr/ereaderTextMuted" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
-            </FrameLayout>
-
-            <ImageButton
-                android:id="@+id/btnReaderStop"
-                android:layout_width="@dimen/touch_target_min"
-                android:layout_height="@dimen/touch_target_min"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cd_stop_session"
-                android:padding="12dp"
-                android:src="@drawable/ic_close"
-                app:tint="@color/error" />
-        </LinearLayout>
+        android:layout_height="match_parent">
 
         <!-- Primary Reading Sanctuary Canvas -->
         <androidx.core.widget.NestedScrollView
             android:id="@+id/scrollReaderContent"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:clipToPadding="false"
+            android:paddingTop="@dimen/top_bar_height"
             android:paddingBottom="220dp">
 
             <LinearLayout
@@ -184,6 +99,14 @@
                     style="@style/TextAppearance.EReader.ReaderProse"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content" />
+
+                <!-- Rich Chapter Blocks Container (Prose + Inline Images + Clickable TOC Links) -->
+                <LinearLayout
+                    android:id="@+id/layoutRichChapterContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
 
                 <!-- Dynamic PDF Page Renderer Section -->
                 <LinearLayout
@@ -269,10 +192,134 @@
                 </LinearLayout>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
+
+        <!-- Draggable Reading Guide ("Segna-lettura") Overlay -->
+        <com.logininc.ereader.view.ReadingGuideOverlayView
+            android:id="@+id/readingGuideOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Floating Jump-Back Pill when Pinned Reading Guide is Off-Screen -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnJumpToReadingMarker"
+            style="@style/Widget.EReader.Button.Primary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="@dimen/space_md"
+            android:elevation="8dp"
+            android:minHeight="40dp"
+            android:paddingHorizontal="@dimen/space_md"
+            android:text="@string/reader_guide_jump_back"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:cornerRadius="@dimen/radius_pill" />
+    </FrameLayout>
+
+    <!-- Floating Top Reader App Bar -->
+    <LinearLayout
+        android:id="@+id/readerTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/top_bar_height"
+        android:layout_gravity="top"
+        android:background="?attr/ereaderNavTranslucentBg"
+        android:elevation="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_md">
+
+        <ImageButton
+            android:id="@+id/btnReaderBack"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_back"
+            android:padding="12dp"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="?attr/ereaderTextPrimary" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_xs"
+            android:layout_weight="1">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/btnChapterPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical|start"
+                android:background="@drawable/bg_chip_default"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="@dimen/touch_target_min"
+                android:paddingHorizontal="@dimen/space_md"
+                android:paddingVertical="@dimen/space_xs">
+
+                <View
+                    android:id="@+id/dotChapterPill"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:background="@drawable/bg_dot_primary"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <TextView
+                    android:id="@+id/tvReaderChapterPill"
+                    style="@style/TextAppearance.EReader.LabelMd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/space_sm"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="?attr/ereaderTextAccent"
+                    app:layout_constrainedWidth="true"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/ivChapterPillChevron"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintStart_toEndOf="@id/dotChapterPill"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <ImageView
+                    android:id="@+id/ivChapterPillChevron"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_expand_more"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="?attr/ereaderTextMuted" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </FrameLayout>
+
+        <ImageButton
+            android:id="@+id/btnReaderGuideToggle"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_reading_guide"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_reading_guide"
+            app:tint="?attr/ereaderTextPrimary" />
+
+        <ImageButton
+            android:id="@+id/btnReaderStop"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_stop_session"
+            android:padding="12dp"
+            android:src="@drawable/ic_close"
+            app:tint="@color/error" />
     </LinearLayout>
 
     <!-- Floating Ergonomic Reader Controls Dock -->
     <LinearLayout
+        android:id="@+id/readerBottomDock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
@@ -391,6 +438,69 @@
                     android:paddingHorizontal="@dimen/space_xs"
                     android:paddingVertical="@dimen/space_xs"
                     android:text="@string/reader_theme_oled"
+                    android:textSize="12sp"
+                    app:cornerRadius="@dimen/radius_sm" />
+            </LinearLayout>
+
+            <!-- Reading Guide Mode Selector -->
+            <TextView
+                style="@style/TextAppearance.EReader.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:text="@string/reader_guide_label"
+                android:textColor="?attr/ereaderTextMuted" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideOff"
+                    style="@style/Widget.EReader.Button.Secondary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/space_xs"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:minHeight="40dp"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:paddingVertical="@dimen/space_xs"
+                    android:text="@string/reader_guide_off"
+                    android:textSize="12sp"
+                    app:cornerRadius="@dimen/radius_sm" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuideScroll"
+                    style="@style/Widget.EReader.Button.Secondary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/space_xs"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:minHeight="40dp"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:paddingVertical="@dimen/space_xs"
+                    android:text="@string/reader_guide_mode_scroll"
+                    android:textSize="12sp"
+                    app:cornerRadius="@dimen/radius_sm" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGuidePinned"
+                    style="@style/Widget.EReader.Button.Secondary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:minHeight="40dp"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:paddingVertical="@dimen/space_xs"
+                    android:text="@string/reader_guide_mode_pinned"
                     android:textSize="12sp"
                     app:cornerRadius="@dimen/radius_sm" />
             </LinearLayout>

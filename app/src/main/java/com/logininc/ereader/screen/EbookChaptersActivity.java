@@ -2,16 +2,9 @@ package com.logininc.ereader.screen;
 
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -37,6 +30,7 @@ import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.util.ChapterTreeHelper;
+import com.logininc.ereader.util.IndexToolbarHelper;
 import com.logininc.ereader.util.MetadataJsonParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
 import com.logininc.ereader.util.ThemeHelper;
@@ -53,10 +47,6 @@ import java.util.Set;
 
 public class EbookChaptersActivity extends AppCompatActivity {
 
-    private static final int TAB_CHAPTERS = 0;
-    private static final int TAB_BOOKMARKS = 1;
-    private static final int TAB_NOTES = 2;
-
     private TitleDao titleDao;
     private ChapterDao chapterDao;
     private BookmarkNoteDao bookmarkNoteDao;
@@ -65,7 +55,6 @@ public class EbookChaptersActivity extends AppCompatActivity {
 
     private int titleId;
     private Book book;
-    private int selectedTab = TAB_CHAPTERS;
 
     private TextView tvHeaderSub;
     private ImageView ivCover;
@@ -75,10 +64,8 @@ public class EbookChaptersActivity extends AppCompatActivity {
     private TextView tvSummaryPages;
     private LinearProgressIndicator progressSummary;
 
-    private MaterialButton tabChapters;
-    private MaterialButton tabBookmarks;
-    private MaterialButton tabNotes;
-    private EditText etSearch;
+    private IndexToolbarHelper.Controller toolbarController;
+    private IndexToolbarHelper.TabSwipeController tabSwipeController;
 
     private View cardActiveChapter;
     private TextView tvActiveStatus;
@@ -98,8 +85,6 @@ public class EbookChaptersActivity extends AppCompatActivity {
 
     private List<Chapter> rootChapters = new ArrayList<>();
     private final Set<Integer> expandedChapterIndices = new HashSet<>();
-    private final Handler searchHandler = new Handler(Looper.getMainLooper());
-    private final Runnable debouncedSearchRunnable = this::renderActiveTab;
 
     private PlaybackSessionManager.SessionListener miniPlayerListener;
 
@@ -141,11 +126,21 @@ public class EbookChaptersActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        searchHandler.removeCallbacks(debouncedSearchRunnable);
+        if (toolbarController != null) {
+            toolbarController.release();
+        }
         if (miniPlayerListener != null) {
             PlaybackSessionManager.getInstance().removeListener(miniPlayerListener);
             miniPlayerListener = null;
         }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (tabSwipeController != null) {
+            return tabSwipeController.onDispatchTouchEvent(ev, super::dispatchTouchEvent);
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     private void bindViews() {
@@ -159,11 +154,6 @@ public class EbookChaptersActivity extends AppCompatActivity {
         tvSummaryPercent = findViewById(R.id.tvEbookSummaryPercent);
         tvSummaryPages = findViewById(R.id.tvEbookSummaryPages);
         progressSummary = findViewById(R.id.progressEbookSummary);
-
-        tabChapters = findViewById(R.id.tabEbookChapters);
-        tabBookmarks = findViewById(R.id.tabEbookBookmarks);
-        tabNotes = findViewById(R.id.tabEbookNotes);
-        etSearch = findViewById(R.id.etEbookChapterSearch);
 
         cardActiveChapter = findViewById(R.id.cardActiveEbookChapter);
         tvActiveStatus = findViewById(R.id.tvActiveChapterStatus);
@@ -181,62 +171,34 @@ public class EbookChaptersActivity extends AppCompatActivity {
         tvBottomCurrent = findViewById(R.id.tvBottomCurrentChapter);
         btnContinue = findViewById(R.id.btnContinueFromIndex);
 
-        tabChapters.setOnClickListener(v -> switchTab(TAB_CHAPTERS));
-        tabBookmarks.setOnClickListener(v -> switchTab(TAB_BOOKMARKS));
-        tabNotes.setOnClickListener(v -> switchTab(TAB_NOTES));
+        View scrollChapters = findViewById(R.id.scrollEbookChapters);
+        toolbarController = new IndexToolbarHelper.Controller(
+                this,
+                findViewById(android.R.id.content),
+                R.string.chapters_search_hint,
+                new IndexToolbarHelper.Callbacks() {
+                    @Override
+                    public void onTabSelected(int tab) {
+                        renderActiveTab();
+                    }
 
-        UiSessionHelper.bindSearchClearAndImeAction(etSearch, null);
+                    @Override
+                    public void onSearchQueryChanged(@NonNull String normalizedQuery) {
+                        renderActiveTab();
+                    }
+                }
+        );
+        tabSwipeController = new IndexToolbarHelper.TabSwipeController(
+                scrollChapters,
+                containerItems,
+                toolbarController
+        );
+
         UiSessionHelper.attachImeSafeBottomDock(
                 findViewById(android.R.id.content),
                 findViewById(R.id.bottomDockEbookChapters),
-                null
+                scrollChapters
         );
-
-        etSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                searchHandler.removeCallbacks(debouncedSearchRunnable);
-                searchHandler.postDelayed(debouncedSearchRunnable, 200L);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-    }
-
-    private void switchTab(int tab) {
-        selectedTab = tab;
-        updateTabButtonsAppearance();
-        renderActiveTab();
-    }
-
-    private void updateTabButtonsAppearance() {
-        styleTabButton(tabChapters, selectedTab == TAB_CHAPTERS);
-        styleTabButton(tabBookmarks, selectedTab == TAB_BOOKMARKS);
-        styleTabButton(tabNotes, selectedTab == TAB_NOTES);
-    }
-
-    private void styleTabButton(@NonNull MaterialButton button, boolean active) {
-        if (active) {
-            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    resolveAttrColor(com.google.android.material.R.attr.colorPrimaryContainer)));
-            button.setTextColor(getColor(R.color.white));
-        } else {
-            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.TRANSPARENT));
-            button.setTextColor(resolveAttrColor(R.attr.ereaderTextSecondary));
-        }
-    }
-
-    private int resolveAttrColor(int attrRes) {
-        android.util.TypedValue tv = new android.util.TypedValue();
-        getTheme().resolveAttribute(attrRes, tv, true);
-        return tv.data;
     }
 
     private void loadAndRender() {
@@ -271,11 +233,9 @@ public class EbookChaptersActivity extends AppCompatActivity {
         int bmCount = bookmarkNoteDao.countByTitleAndType(book.getId(), BookmarkNote.TYPE_BOOKMARK);
         int noteCount = bookmarkNoteDao.countByTitleAndType(book.getId(), BookmarkNote.TYPE_NOTE);
 
-        tabChapters.setText(getString(R.string.tab_chapters_fmt, allChapters.size()));
-        tabBookmarks.setText(getString(R.string.tab_bookmarks_fmt, bmCount));
-        tabNotes.setText(getString(R.string.tab_notes_fmt, noteCount));
-
-        updateTabButtonsAppearance();
+        if (toolbarController != null) {
+            toolbarController.updateCounts(allChapters.size(), bmCount, noteCount);
+        }
         bindActiveChapterAndFooter(allChapters);
         renderActiveTab();
     }
@@ -329,10 +289,13 @@ public class EbookChaptersActivity extends AppCompatActivity {
 
     private void renderActiveTab() {
         containerItems.removeAllViews();
-        String query = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase(Locale.ROOT) : "";
+        int selectedTab = toolbarController != null
+                ? toolbarController.getSelectedTab()
+                : IndexToolbarHelper.TAB_CHAPTERS;
+        String query = toolbarController != null ? toolbarController.getCurrentQuery() : "";
         LayoutInflater inflater = LayoutInflater.from(this);
 
-        if (selectedTab == TAB_CHAPTERS) {
+        if (selectedTab == IndexToolbarHelper.TAB_CHAPTERS) {
             boolean filtering = !query.isEmpty();
             UiSessionHelper.bindChapterTreeControls(
                     this,
@@ -365,7 +328,7 @@ public class EbookChaptersActivity extends AppCompatActivity {
         }
 
         layoutTreeControls.setVisibility(View.GONE);
-        String entryType = selectedTab == TAB_BOOKMARKS
+        String entryType = selectedTab == IndexToolbarHelper.TAB_BOOKMARKS
                 ? BookmarkNote.TYPE_BOOKMARK
                 : BookmarkNote.TYPE_NOTE;
         List<BookmarkNote> all = bookmarkNoteDao.getByTitleAndType(book.getId(), entryType);
@@ -387,7 +350,9 @@ public class EbookChaptersActivity extends AppCompatActivity {
             TextView tvSubtitle = row.findViewById(R.id.tvChapterSubtitle);
             TextView tvPage = row.findViewById(R.id.tvChapterPage);
 
-            ivStatus.setImageResource(selectedTab == TAB_BOOKMARKS ? R.drawable.ic_bookmark_filled : R.drawable.ic_note);
+            ivStatus.setImageResource(selectedTab == IndexToolbarHelper.TAB_BOOKMARKS
+                    ? R.drawable.ic_bookmark_filled
+                    : R.drawable.ic_note);
             tvTitle.setText(item.getNoteText().isEmpty()
                     ? getString(R.string.format_chapter_n, item.getChapterIndex())
                     : item.getNoteText());

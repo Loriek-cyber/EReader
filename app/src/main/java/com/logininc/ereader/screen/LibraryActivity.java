@@ -33,6 +33,8 @@ import com.logininc.ereader.persistence.DatabaseContract.TitleEntry;
 import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
+import com.logininc.ereader.util.EpubImporter;
+import com.logininc.ereader.util.ExternalFileImportHelper;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.M4BParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
@@ -373,6 +375,8 @@ public class LibraryActivity extends AppCompatActivity {
                         PlaybackSessionManager.getInstance().stopAndClearSession(this);
                     }
                     titleDao.deleteById(book.getId());
+                    ExternalFileImportHelper.deleteManagedCopyIfApplicable(this, book.getContentUri());
+                    EpubImporter.deleteExtractedMedia(this, book.getContentUri());
                     refreshLibrary();
                 })
                 .setNegativeButton(R.string.action_cancel, null)

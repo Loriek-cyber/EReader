@@ -1,15 +1,10 @@
 package com.logininc.ereader.screen;
 
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -42,6 +37,7 @@ import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.util.AudnexusClient;
 import com.logininc.ereader.util.ChapterTreeHelper;
 import com.logininc.ereader.util.FileScanner;
+import com.logininc.ereader.util.IndexToolbarHelper;
 import com.logininc.ereader.util.MetadataJsonParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
 import com.logininc.ereader.util.ThemeHelper;
@@ -59,9 +55,6 @@ import java.util.Set;
 public class AudioChaptersActivity extends AppCompatActivity {
 
     private static final String TAG = "AudioChaptersActivity";
-    private static final int TAB_CHAPTERS = 0;
-    private static final int TAB_BOOKMARKS = 1;
-    private static final int TAB_NOTES = 2;
 
     private TitleDao titleDao;
     private ChapterDao chapterDao;
@@ -71,13 +64,10 @@ public class AudioChaptersActivity extends AppCompatActivity {
 
     private int titleId;
     private AudioBook audioBook;
-    private int selectedTab = TAB_CHAPTERS;
 
     private TextView tvTitle;
-    private MaterialButton chipChapters;
-    private MaterialButton chipBookmarks;
-    private MaterialButton chipNotes;
-    private EditText etSearch;
+    private IndexToolbarHelper.Controller toolbarController;
+    private IndexToolbarHelper.TabSwipeController tabSwipeController;
 
     private TextView tvAudioMetadataSummary;
     private TextView tvOverallPercent;
@@ -98,8 +88,6 @@ public class AudioChaptersActivity extends AppCompatActivity {
 
     private List<Chapter> rootChapters = new ArrayList<>();
     private final Set<Integer> expandedChapterIndices = new HashSet<>();
-    private final Handler searchHandler = new Handler(Looper.getMainLooper());
-    private final Runnable debouncedSearchRunnable = this::renderActiveTab;
     private boolean attemptedChapterRefresh = false;
 
     private PlaybackSessionManager.SessionListener miniPlayerListener;
@@ -142,22 +130,27 @@ public class AudioChaptersActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        searchHandler.removeCallbacks(debouncedSearchRunnable);
+        if (toolbarController != null) {
+            toolbarController.release();
+        }
         if (miniPlayerListener != null) {
             PlaybackSessionManager.getInstance().removeListener(miniPlayerListener);
             miniPlayerListener = null;
         }
     }
 
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (tabSwipeController != null) {
+            return tabSwipeController.onDispatchTouchEvent(ev, super::dispatchTouchEvent);
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     private void bindViews() {
         findViewById(R.id.btnAudioChaptersBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnImportAudioMetadataJson).setOnClickListener(v -> showMetadataSourceDialog());
         tvTitle = findViewById(R.id.tvAudioChaptersTitle);
-
-        chipChapters = findViewById(R.id.chipAudioChapters);
-        chipBookmarks = findViewById(R.id.chipAudioBookmarks);
-        chipNotes = findViewById(R.id.chipAudioNotes);
-        etSearch = findViewById(R.id.etAudioChapterSearch);
 
         tvAudioMetadataSummary = findViewById(R.id.tvAudioMetadataSummary);
         tvOverallPercent = findViewById(R.id.tvAudioOverallPercent);
@@ -176,66 +169,34 @@ public class AudioChaptersActivity extends AppCompatActivity {
         tvEmpty = findViewById(R.id.tvAudioChaptersEmpty);
         containerItems = findViewById(R.id.containerAudioChapters);
 
-        chipChapters.setOnClickListener(v -> switchTab(TAB_CHAPTERS));
-        chipBookmarks.setOnClickListener(v -> switchTab(TAB_BOOKMARKS));
-        chipNotes.setOnClickListener(v -> switchTab(TAB_NOTES));
+        View scrollChapters = findViewById(R.id.scrollAudioChapters);
+        toolbarController = new IndexToolbarHelper.Controller(
+                this,
+                findViewById(android.R.id.content),
+                R.string.chapters_audio_search_hint,
+                new IndexToolbarHelper.Callbacks() {
+                    @Override
+                    public void onTabSelected(int tab) {
+                        renderActiveTab();
+                    }
 
-        UiSessionHelper.bindSearchClearAndImeAction(etSearch, null);
+                    @Override
+                    public void onSearchQueryChanged(@NonNull String normalizedQuery) {
+                        renderActiveTab();
+                    }
+                }
+        );
+        tabSwipeController = new IndexToolbarHelper.TabSwipeController(
+                scrollChapters,
+                containerItems,
+                toolbarController
+        );
+
         UiSessionHelper.attachImeSafeBottomDock(
                 findViewById(android.R.id.content),
                 findViewById(R.id.bottomDockAudioChapters),
-                null
+                scrollChapters
         );
-
-        etSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                searchHandler.removeCallbacks(debouncedSearchRunnable);
-                searchHandler.postDelayed(debouncedSearchRunnable, 200L);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-    }
-
-    private void switchTab(int tab) {
-        selectedTab = tab;
-        updateChipAppearance();
-        renderActiveTab();
-    }
-
-    private void updateChipAppearance() {
-        styleChip(chipChapters, selectedTab == TAB_CHAPTERS);
-        styleChip(chipBookmarks, selectedTab == TAB_BOOKMARKS);
-        styleChip(chipNotes, selectedTab == TAB_NOTES);
-    }
-
-    private void styleChip(@NonNull MaterialButton button, boolean active) {
-        if (active) {
-            int primaryContainer = resolveAttrColor(com.google.android.material.R.attr.colorPrimaryContainer);
-            int white = getColor(R.color.white);
-            button.setBackgroundTintList(ColorStateList.valueOf(primaryContainer));
-            button.setTextColor(white);
-            button.setIconTint(ColorStateList.valueOf(white));
-        } else {
-            int chipBg = resolveAttrColor(R.attr.ereaderChipBg);
-            int muted = resolveAttrColor(R.attr.ereaderTextMuted);
-            button.setBackgroundTintList(ColorStateList.valueOf(chipBg));
-            button.setTextColor(muted);
-            button.setIconTint(ColorStateList.valueOf(muted));
-        }
-    }
-
-    private int resolveAttrColor(int attrRes) {
-        TypedValue tv = new TypedValue();
-        getTheme().resolveAttribute(attrRes, tv, true);
-        return tv.data;
     }
 
     private void loadAndRender() {
@@ -298,11 +259,9 @@ public class AudioChaptersActivity extends AppCompatActivity {
         int bmCount = bookmarkNoteDao.countByTitleAndType(audioBook.getId(), BookmarkNote.TYPE_BOOKMARK);
         int noteCount = bookmarkNoteDao.countByTitleAndType(audioBook.getId(), BookmarkNote.TYPE_NOTE);
 
-        chipChapters.setText(getString(R.string.tab_chapters_fmt, allChapters.size()));
-        chipBookmarks.setText(getString(R.string.tab_bookmarks_fmt, bmCount));
-        chipNotes.setText(getString(R.string.tab_notes_fmt, noteCount));
-
-        updateChipAppearance();
+        if (toolbarController != null) {
+            toolbarController.updateCounts(allChapters.size(), bmCount, noteCount);
+        }
         bindActiveChapterCard(allChapters);
         renderActiveTab();
 
@@ -382,10 +341,13 @@ public class AudioChaptersActivity extends AppCompatActivity {
 
     private void renderActiveTab() {
         containerItems.removeAllViews();
-        String query = etSearch.getText() != null ? etSearch.getText().toString().trim().toLowerCase(Locale.ROOT) : "";
+        int selectedTab = toolbarController != null
+                ? toolbarController.getSelectedTab()
+                : IndexToolbarHelper.TAB_CHAPTERS;
+        String query = toolbarController != null ? toolbarController.getCurrentQuery() : "";
         LayoutInflater inflater = LayoutInflater.from(this);
 
-        if (selectedTab == TAB_CHAPTERS) {
+        if (selectedTab == IndexToolbarHelper.TAB_CHAPTERS) {
             boolean filtering = !query.isEmpty();
             UiSessionHelper.bindChapterTreeControls(
                     this,
@@ -419,7 +381,7 @@ public class AudioChaptersActivity extends AppCompatActivity {
         }
 
         layoutTreeControls.setVisibility(View.GONE);
-        String entryType = selectedTab == TAB_BOOKMARKS
+        String entryType = selectedTab == IndexToolbarHelper.TAB_BOOKMARKS
                 ? BookmarkNote.TYPE_BOOKMARK
                 : BookmarkNote.TYPE_NOTE;
         List<BookmarkNote> all = bookmarkNoteDao.getByTitleAndType(audioBook.getId(), entryType);
@@ -445,7 +407,9 @@ public class AudioChaptersActivity extends AppCompatActivity {
 
             tvNum.setVisibility(View.GONE);
             ivIcon.setVisibility(View.VISIBLE);
-            ivIcon.setImageResource(selectedTab == TAB_BOOKMARKS ? R.drawable.ic_bookmark_filled : R.drawable.ic_note);
+            ivIcon.setImageResource(selectedTab == IndexToolbarHelper.TAB_BOOKMARKS
+                    ? R.drawable.ic_bookmark_filled
+                    : R.drawable.ic_note);
 
             tvRowTitle.setText(item.getNoteText().isEmpty()
                     ? getString(R.string.format_chapter_n, item.getChapterIndex())

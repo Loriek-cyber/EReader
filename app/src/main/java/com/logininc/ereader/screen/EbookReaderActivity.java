@@ -1,16 +1,25 @@
 package com.logininc.ereader.screen;
 
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfRenderer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.text.Layout;
 import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,6 +31,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.widget.NestedScrollView;
 
+import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.logininc.ereader.R;
@@ -35,11 +45,19 @@ import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.util.ChapterTreeHelper;
+import com.logininc.ereader.util.EbookContentBlockHelper;
+import com.logininc.ereader.util.EpubImporter;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.NavigationFlowHelper;
+import com.logininc.ereader.util.ReaderGestureHelper;
+import com.logininc.ereader.util.ReadingGuideHelper;
 import com.logininc.ereader.util.ThemeHelper;
+import com.logininc.ereader.view.ReadingGuideOverlayView;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -52,6 +70,7 @@ public class EbookReaderActivity extends AppCompatActivity {
     private static final String STATE_PDF_PAGE = "state_pdf_page";
     private static final String STATE_SCROLL_Y = "state_scroll_y";
     private static final String STATE_HUD_VISIBLE = "state_hud_visible";
+    private static final String STATE_HUD_HIDDEN = "state_hud_hidden";
 
     private TitleDao titleDao;
     private ChapterDao chapterDao;
@@ -73,15 +92,45 @@ public class EbookReaderActivity extends AppCompatActivity {
     private final AtomicInteger pdfRenderGeneration = new AtomicInteger(0);
     private int pdfTotalPages = 0;
 
+    private boolean guideEnabled = true;
+    private boolean guidePinnedMode = false;
+    private float guideViewportFraction = ReadingGuideHelper.DEFAULT_VIEWPORT_FRACTION;
+    private int guideCharOffset = 0;
+    private float guideVerticalFraction = 0f;
+    private int lastSnappedLineIndex = -1;
+    private boolean immersiveHudHidden = false;
+    @Nullable
+    private ReaderGestureHelper.Controller readerGestureController;
+
     @Nullable
     private ParcelFileDescriptor pdfPfd;
     @Nullable
     private PdfRenderer pdfRenderer;
 
+    private View readerCanvasContainer;
+    private View readerTopBar;
+    private View readerBottomDock;
+    private ImageButton btnGuideToggle;
+    private ReadingGuideOverlayView readingGuideOverlay;
+    private MaterialButton btnJumpToReadingMarker;
+
+    private static final class ProseSegment {
+        final TextView textView;
+        final int startCharOffset;
+
+        ProseSegment(@NonNull TextView textView, int startCharOffset) {
+            this.textView = textView;
+            this.startCharOffset = startCharOffset;
+        }
+    }
+
     private TextView tvChapterPill;
     private TextView tvChapterLabel;
     private TextView tvChapterTitle;
     private TextView tvProseBody;
+    private LinearLayout layoutRichChapterContainer;
+    private final List<ProseSegment> activeProseSegments = new ArrayList<>();
+    private Runnable toggleHudAction;
     private NestedScrollView scrollContent;
     private LinearLayout layoutPdfContainer;
     private ImageView ivPdfPage;
@@ -96,6 +145,9 @@ public class EbookReaderActivity extends AppCompatActivity {
     private MaterialButton btnFontSerif;
     private MaterialButton btnFontSans;
     private MaterialButton btnThemeOled;
+    private MaterialButton btnGuideOff;
+    private MaterialButton btnGuideScroll;
+    private MaterialButton btnGuidePinned;
 
     private TextView tvPageCounter;
     private TextView tvProgressPercent;
@@ -136,11 +188,30 @@ public class EbookReaderActivity extends AppCompatActivity {
                 || pendingRestoreScrollY >= 0
                 || pendingRestorePdfPage >= 0;
 
+        guideEnabled = settingsDao.isReaderGuideEnabled();
+        guidePinnedMode = SettingsDao.GUIDE_MODE_PINNED.equals(settingsDao.getReaderGuideMode());
+        guideViewportFraction = settingsDao.getReaderGuideViewportFraction();
+        ReadingGuideHelper.MarkerPosition savedMarker = ReadingGuideHelper.decodeMarker(
+                settingsDao.getReaderGuidePositionRaw(book.getId()));
+        if (savedMarker != null && savedMarker.chapterIndex == currentChapterIndex) {
+            guideCharOffset = savedMarker.charOffset;
+            guideVerticalFraction = savedMarker.verticalFraction;
+        } else if (currentChapterIndex == savedBookChapter) {
+            guideCharOffset = Math.max(0, book.getCharOffset());
+            guideVerticalFraction = ReadingGuideHelper.clamp01(book.getScrollPermille() / 10000f);
+        }
+
         bindViews();
-        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_HUD_VISIBLE, false)) {
-            typographyHud.setVisibility(View.VISIBLE);
+        if (savedInstanceState != null) {
+            if (savedInstanceState.getBoolean(STATE_HUD_VISIBLE, false)) {
+                typographyHud.setVisibility(View.VISIBLE);
+            }
+            if (savedInstanceState.getBoolean(STATE_HUD_HIDDEN, false)) {
+                readerCanvasContainer.post(() -> setImmersiveHudHidden(true, false));
+            }
         }
         applyTypographyFromSettings();
+        updateGuideModeUi();
         PlaybackSessionManager.getInstance().startOrSwitchSession(this, book, currentChapterIndex, true);
         loadChapter(currentChapterIndex, shouldRestoreSavedPosition);
     }
@@ -161,6 +232,15 @@ public class EbookReaderActivity extends AppCompatActivity {
         outState.putInt(STATE_PDF_PAGE, currentPdfPageZeroBased);
         outState.putInt(STATE_SCROLL_Y, scrollContent != null ? scrollContent.getScrollY() : 0);
         outState.putBoolean(STATE_HUD_VISIBLE, typographyHud != null && typographyHud.getVisibility() == View.VISIBLE);
+        outState.putBoolean(STATE_HUD_HIDDEN, immersiveHudHidden);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (readerGestureController != null) {
+            return readerGestureController.onDispatchTouchEvent(ev, super::dispatchTouchEvent);
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -193,10 +273,18 @@ public class EbookReaderActivity extends AppCompatActivity {
             finish();
         });
 
+        readerCanvasContainer = findViewById(R.id.readerCanvasContainer);
+        readerTopBar = findViewById(R.id.readerTopBar);
+        readerBottomDock = findViewById(R.id.readerBottomDock);
+        btnGuideToggle = findViewById(R.id.btnReaderGuideToggle);
+        readingGuideOverlay = findViewById(R.id.readingGuideOverlay);
+        btnJumpToReadingMarker = findViewById(R.id.btnJumpToReadingMarker);
+
         tvChapterPill = findViewById(R.id.tvReaderChapterPill);
         tvChapterLabel = findViewById(R.id.tvReaderChapterLabel);
         tvChapterTitle = findViewById(R.id.tvReaderChapterTitle);
         tvProseBody = findViewById(R.id.tvReaderProseBody);
+        layoutRichChapterContainer = findViewById(R.id.layoutRichChapterContainer);
         scrollContent = findViewById(R.id.scrollReaderContent);
         layoutPdfContainer = findViewById(R.id.layoutPdfContainer);
         ivPdfPage = findViewById(R.id.ivPdfPage);
@@ -211,10 +299,148 @@ public class EbookReaderActivity extends AppCompatActivity {
         btnFontSerif = findViewById(R.id.btnFontSerif);
         btnFontSans = findViewById(R.id.btnFontSans);
         btnThemeOled = findViewById(R.id.btnThemeOled);
+        btnGuideOff = findViewById(R.id.btnGuideOff);
+        btnGuideScroll = findViewById(R.id.btnGuideScroll);
+        btnGuidePinned = findViewById(R.id.btnGuidePinned);
 
         tvPageCounter = findViewById(R.id.tvReaderPageCounter);
         tvProgressPercent = findViewById(R.id.tvReaderProgressPercent);
         progressReader = findViewById(R.id.progressReader);
+
+        btnGuideToggle.setOnClickListener(v -> {
+            guideEnabled = !guideEnabled;
+            settingsDao.setReaderGuideEnabled(guideEnabled);
+            updateGuideModeUi();
+            syncReadingGuideVisual();
+            saveReadingGuidePosition();
+            Toast.makeText(
+                    this,
+                    guideEnabled ? R.string.reader_guide_enabled_toast : R.string.reader_guide_disabled_toast,
+                    Toast.LENGTH_SHORT
+            ).show();
+        });
+        btnGuideToggle.setOnLongClickListener(v -> {
+            if (!guideEnabled) {
+                guideEnabled = true;
+            } else {
+                guidePinnedMode = !guidePinnedMode;
+            }
+            settingsDao.setReaderGuideEnabled(true);
+            settingsDao.setReaderGuideMode(
+                    guidePinnedMode ? SettingsDao.GUIDE_MODE_PINNED : SettingsDao.GUIDE_MODE_SCROLL);
+            updateGuideModeUi();
+            syncReadingGuideVisual();
+            saveReadingGuidePosition();
+            Toast.makeText(
+                    this,
+                    guidePinnedMode ? R.string.reader_guide_pinned_toast : R.string.reader_guide_scroll_toast,
+                    Toast.LENGTH_SHORT
+            ).show();
+            return true;
+        });
+
+        btnGuideOff.setOnClickListener(v -> {
+            guideEnabled = false;
+            settingsDao.setReaderGuideEnabled(false);
+            updateGuideModeUi();
+            syncReadingGuideVisual();
+            saveReadingGuidePosition();
+        });
+        btnGuideScroll.setOnClickListener(v -> {
+            guideEnabled = true;
+            guidePinnedMode = false;
+            settingsDao.setReaderGuideEnabled(true);
+            settingsDao.setReaderGuideMode(SettingsDao.GUIDE_MODE_SCROLL);
+            updateGuideModeUi();
+            syncReadingGuideVisual();
+            saveReadingGuidePosition();
+        });
+        btnGuidePinned.setOnClickListener(v -> {
+            guideEnabled = true;
+            guidePinnedMode = true;
+            settingsDao.setReaderGuideEnabled(true);
+            settingsDao.setReaderGuideMode(SettingsDao.GUIDE_MODE_PINNED);
+            updateGuideModeUi();
+            syncReadingGuideVisual();
+            saveReadingGuidePosition();
+        });
+
+        readingGuideOverlay.setListener(new ReadingGuideOverlayView.Listener() {
+            @Override
+            public void onGuideDragged(float centerScreenY) {
+                handleReadingGuideDragged(centerScreenY);
+            }
+
+            @Override
+            public void onAutoScrollRequested(int deltaPx) {
+                if (scrollContent != null) {
+                    scrollContent.scrollBy(0, deltaPx);
+                }
+            }
+
+            @Override
+            public void onGuideDragEnded() {
+                saveReadingGuidePosition();
+                saveCurrentReadingPosition();
+            }
+
+            @Override
+            public void onHandleTapped() {
+                guidePinnedMode = !guidePinnedMode;
+                settingsDao.setReaderGuideMode(
+                        guidePinnedMode ? SettingsDao.GUIDE_MODE_PINNED : SettingsDao.GUIDE_MODE_SCROLL);
+                updateGuideModeUi();
+                syncReadingGuideVisual();
+                saveReadingGuidePosition();
+                Toast.makeText(
+                        EbookReaderActivity.this,
+                        guidePinnedMode ? R.string.reader_guide_pinned_toast : R.string.reader_guide_scroll_toast,
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        });
+
+        btnJumpToReadingMarker.setOnClickListener(v -> jumpBackToReadingMarker());
+
+        readerGestureController = new ReaderGestureHelper.Controller(
+                readerCanvasContainer,
+                scrollContent,
+                readingGuideOverlay,
+                Arrays.asList(
+                        readerTopBar,
+                        readerBottomDock,
+                        btnJumpToReadingMarker,
+                        btnPrevChapter,
+                        btnCompleteChapter,
+                        btnPdfPrev,
+                        btnPdfNext
+                ),
+                new ReaderGestureHelper.Callbacks() {
+                    @Override
+                    public boolean isProseMode() {
+                        return layoutPdfContainer == null || layoutPdfContainer.getVisibility() != View.VISIBLE;
+                    }
+
+                    @Override
+                    public void onPinchFontDelta(int deltaSp) {
+                        adjustReaderFontSizeBy(deltaSp);
+                    }
+
+                    @Override
+                    public void onSwipeNext() {
+                        handleSwipeNext();
+                    }
+
+                    @Override
+                    public void onSwipePrev() {
+                        handleSwipePrev();
+                    }
+                }
+        );
+
+        toggleHudAction = () -> setImmersiveHudHidden(!immersiveHudHidden, true);
+        ReaderGestureHelper.attachSingleTapToToggleHud(tvProseBody, toggleHudAction);
+        ReaderGestureHelper.attachSingleTapToToggleHud(ivPdfPage, toggleHudAction);
 
         View.OnClickListener openChaptersListener = v -> {
             saveCurrentReadingPosition();
@@ -224,21 +450,15 @@ public class EbookReaderActivity extends AppCompatActivity {
         findViewById(R.id.btnChapterPill).setOnClickListener(openChaptersListener);
         findViewById(R.id.btnActionIndex).setOnClickListener(openChaptersListener);
 
-        findViewById(R.id.btnActionTypography).setOnClickListener(v ->
-                typographyHud.setVisibility(typographyHud.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        findViewById(R.id.btnActionTypography).setOnClickListener(v -> {
+            typographyHud.setVisibility(typographyHud.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            if (readerBottomDock != null) {
+                readerBottomDock.post(this::updateGuideSafeBounds);
+            }
+        });
 
-        findViewById(R.id.btnFontDecrease).setOnClickListener(v -> {
-            captureScrollStats(scrollContent);
-            settingsDao.setReaderFontSizeSp(settingsDao.getReaderFontSizeSp() - 2);
-            applyTypographyFromSettings();
-            restoreProsePositionAfterLayout(true);
-        });
-        findViewById(R.id.btnFontIncrease).setOnClickListener(v -> {
-            captureScrollStats(scrollContent);
-            settingsDao.setReaderFontSizeSp(settingsDao.getReaderFontSizeSp() + 2);
-            applyTypographyFromSettings();
-            restoreProsePositionAfterLayout(true);
-        });
+        findViewById(R.id.btnFontDecrease).setOnClickListener(v -> adjustReaderFontSizeBy(-2));
+        findViewById(R.id.btnFontIncrease).setOnClickListener(v -> adjustReaderFontSizeBy(2));
         btnFontSerif.setOnClickListener(v -> {
             captureScrollStats(scrollContent);
             settingsDao.setReaderFontFamily("serif");
@@ -281,7 +501,10 @@ public class EbookReaderActivity extends AppCompatActivity {
         btnPdfNext.setOnClickListener(v -> showPdfPage(currentPdfPageZeroBased + 1));
 
         scrollContent.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener)
-                (v, scrollX, scrollY, oldScrollX, oldScrollY) -> updateScrollProgress(v));
+                (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+                    updateScrollProgress(v);
+                    syncReadingGuideVisual();
+                });
     }
 
     private void loadChapter(int chapterIndex, boolean restoreSavedPosition) {
@@ -308,6 +531,19 @@ public class EbookReaderActivity extends AppCompatActivity {
             book.setScrollMaxHeight(0);
             book.setCharOffset(0);
             book.setScrollPermille(0);
+            guideCharOffset = 0;
+            guideVerticalFraction = 0f;
+            lastSnappedLineIndex = -1;
+        } else {
+            ReadingGuideHelper.MarkerPosition marker = ReadingGuideHelper.decodeMarker(
+                    settingsDao.getReaderGuidePositionRaw(book.getId()));
+            if (marker != null && marker.chapterIndex == currentChapterIndex) {
+                guideCharOffset = marker.charOffset;
+                guideVerticalFraction = marker.verticalFraction;
+            } else {
+                guideCharOffset = Math.max(0, book.getCharOffset());
+                guideVerticalFraction = ReadingGuideHelper.clamp01(book.getScrollPermille() / 10000f);
+            }
         }
         titleDao.update(book);
         PlaybackSessionManager.getInstance().syncActiveTitle(book);
@@ -321,6 +557,11 @@ public class EbookReaderActivity extends AppCompatActivity {
 
         if (isPdf) {
             tvProseBody.setVisibility(View.GONE);
+            if (layoutRichChapterContainer != null) {
+                layoutRichChapterContainer.removeAllViews();
+                layoutRichChapterContainer.setVisibility(View.GONE);
+            }
+            activeProseSegments.clear();
             layoutPdfContainer.setVisibility(View.VISIBLE);
             int startPageOneBased = currentChapter != null && currentChapter.getAudioStartMs() > 0
                     ? (int) currentChapter.getAudioStartMs()
@@ -342,9 +583,21 @@ public class EbookReaderActivity extends AppCompatActivity {
             openPdfAndShowPage(targetZeroBased);
         } else {
             layoutPdfContainer.setVisibility(View.GONE);
-            tvProseBody.setVisibility(View.VISIBLE);
+            activeProseSegments.clear();
             String body = currentChapter != null ? currentChapter.getContentText() : "";
-            tvProseBody.setText(body.isEmpty() ? getString(R.string.reader_no_text) : body);
+            if (layoutRichChapterContainer != null && EbookContentBlockHelper.hasRichBlocks(body)) {
+                tvProseBody.setVisibility(View.GONE);
+                layoutRichChapterContainer.setVisibility(View.VISIBLE);
+                populateRichChapterBlocks(body);
+            } else {
+                if (layoutRichChapterContainer != null) {
+                    layoutRichChapterContainer.removeAllViews();
+                    layoutRichChapterContainer.setVisibility(View.GONE);
+                }
+                tvProseBody.setVisibility(View.VISIBLE);
+                tvProseBody.setText(body.isEmpty() ? getString(R.string.reader_no_text) : body);
+                activeProseSegments.add(new ProseSegment(tvProseBody, 0));
+            }
             if (pendingRestoreScrollY >= 0) {
                 final int restoreY = pendingRestoreScrollY;
                 pendingRestoreScrollY = -1;
@@ -358,10 +611,120 @@ public class EbookReaderActivity extends AppCompatActivity {
                     scrollContent.scrollTo(0, 0);
                     isRestoringPosition = false;
                     updateScrollProgress(scrollContent);
+                    syncReadingGuideVisual();
                 });
             }
         }
         updateProgressFooter();
+    }
+
+    private void populateRichChapterBlocks(@NonNull String body) {
+        layoutRichChapterContainer.removeAllViews();
+        activeProseSegments.clear();
+
+        int sizeSp = settingsDao.getReaderFontSizeSp();
+        String family = settingsDao.getReaderFontFamily();
+        float density = getResources().getDisplayMetrics().density;
+        int verticalImgMargin = Math.round(14f * density);
+        int textBottomMargin = Math.round(4f * density);
+
+        List<EbookContentBlockHelper.Block> blocks = EbookContentBlockHelper.parseBlocks(body);
+        for (int i = 0; i < blocks.size(); i++) {
+            EbookContentBlockHelper.Block block = blocks.get(i);
+            if (block.type == EbookContentBlockHelper.Block.Type.TEXT) {
+                TextView tv = new TextView(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                if (i + 1 < blocks.size()) {
+                    lp.bottomMargin = textBottomMargin;
+                }
+                tv.setLayoutParams(lp);
+                applyTypographyToTextView(tv, sizeSp, family);
+                tv.setText(block.primary);
+                if (toggleHudAction != null) {
+                    ReaderGestureHelper.attachSingleTapToToggleHud(tv, toggleHudAction);
+                }
+                layoutRichChapterContainer.addView(tv);
+                activeProseSegments.add(new ProseSegment(tv, block.startCharOffset));
+            } else if (block.type == EbookContentBlockHelper.Block.Type.IMAGE) {
+                File imgFile = EpubImporter.resolveExtractedImageFile(this, block.primary);
+                if (imgFile != null) {
+                    ImageView iv = new ImageView(this);
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                    );
+                    lp.topMargin = verticalImgMargin;
+                    lp.bottomMargin = verticalImgMargin;
+                    iv.setLayoutParams(lp);
+                    iv.setAdjustViewBounds(true);
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    Glide.with(this)
+                            .load(imgFile)
+                            .fitCenter()
+                            .into(iv);
+                    if (toggleHudAction != null) {
+                        ReaderGestureHelper.attachSingleTapToToggleHud(iv, toggleHudAction);
+                    }
+                    layoutRichChapterContainer.addView(iv);
+                }
+            } else if (block.type == EbookContentBlockHelper.Block.Type.CHAPTER_LINK) {
+                TextView linkRow = new TextView(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                linkRow.setLayoutParams(lp);
+                linkRow.setMinHeight(getResources().getDimensionPixelSize(R.dimen.touch_target_min));
+                linkRow.setGravity(Gravity.CENTER_VERTICAL);
+                int padH = Math.round(4f * density);
+                int padV = Math.round(10f * density);
+                linkRow.setPadding(padH, padV, padH, padV);
+                linkRow.setText("→ " + block.secondary);
+                linkRow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                linkRow.setTextColor(resolveAttrColor(androidx.appcompat.R.attr.colorPrimary));
+                linkRow.setTypeface(null, Typeface.BOLD);
+
+                TypedValue ripple = new TypedValue();
+                if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+                    linkRow.setBackgroundResource(ripple.resourceId);
+                }
+                final String targetHref = block.primary;
+                linkRow.setOnClickListener(v -> navigateToInternalChapterHref(targetHref));
+                layoutRichChapterContainer.addView(linkRow);
+            }
+        }
+    }
+
+    private void navigateToInternalChapterHref(@NonNull String rawTargetHref) {
+        String targetNorm = EbookContentBlockHelper.normalizeZipPath(rawTargetHref);
+        if (targetNorm.isEmpty() || book == null) {
+            return;
+        }
+        List<Chapter> all = chapterDao.getChapterSummariesForTitle(book.getId());
+        Chapter matched = null;
+        for (Chapter ch : all) {
+            String chHref = EbookContentBlockHelper.normalizeZipPath(ch.getHref());
+            if (targetNorm.equalsIgnoreCase(chHref)) {
+                matched = ch;
+                break;
+            }
+        }
+        if (matched != null) {
+            int resolved = ChapterTreeHelper.resolveNearestLeafIndex(chapterTreeRoots, matched.getChapterIndex());
+            saveCurrentReadingPosition();
+            loadChapter(resolved, false);
+        }
+    }
+
+    private void applyTypographyToTextView(@NonNull TextView tv, int sizeSp, @NonNull String family) {
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        tv.setTypeface("sans-serif".equals(family) ? Typeface.SANS_SERIF : Typeface.SERIF);
+        tv.setLineSpacing(0f, 1.45f);
+        tv.setLetterSpacing(0.012f);
+        tv.setTextColor(resolveAttrColor(R.attr.ereaderTextPrimary));
     }
 
     private void updateChapterHeaderUi() {
@@ -458,6 +821,9 @@ public class EbookReaderActivity extends AppCompatActivity {
             btnPdfPrev.setEnabled(currentPdfPageZeroBased > 0);
             btnPdfNext.setEnabled(currentPdfPageZeroBased < total - 1);
             updateProgressFooter();
+            if (scrollContent != null) {
+                scrollContent.post(this::syncReadingGuideVisual);
+            }
         });
     }
 
@@ -579,11 +945,85 @@ public class EbookReaderActivity extends AppCompatActivity {
         book.setTextSizeSp(settingsDao.getReaderFontSizeSp());
         book.setScrollPermille((int) Math.min(10000L, (scrollY * 10000L) / maxScroll));
 
-        if (tvProseBody != null && tvProseBody.getLayout() != null) {
-            int localY = Math.max(0, scrollY - tvProseBody.getTop());
-            int line = tvProseBody.getLayout().getLineForVertical(localY);
-            book.setCharOffset(tvProseBody.getLayout().getLineStart(line));
+        if (guideEnabled) {
+            book.setCharOffset(Math.max(0, guideCharOffset));
+        } else {
+            ProseSegment seg = findProseSegmentForDocY(scrollY);
+            if (seg != null && seg.textView.getLayout() != null) {
+                int localY = Math.max(0, scrollY - getViewTopInScroll(seg.textView));
+                int line = seg.textView.getLayout().getLineForVertical(localY);
+                book.setCharOffset(seg.startCharOffset + seg.textView.getLayout().getLineStart(line));
+            }
         }
+    }
+
+    private int getViewTopInScroll(@NonNull View target) {
+        if (scrollContent == null || scrollContent.getChildCount() == 0) {
+            return 0;
+        }
+        View scrollChild = scrollContent.getChildAt(0);
+        int top = scrollChild.getTop();
+        View current = target;
+        while (current != null && current != scrollChild) {
+            top += current.getTop();
+            if (current.getParent() instanceof View) {
+                current = (View) current.getParent();
+            } else {
+                break;
+            }
+        }
+        if (target instanceof TextView) {
+            top += ((TextView) target).getCompoundPaddingTop();
+        }
+        return top;
+    }
+
+    @Nullable
+    private ProseSegment findProseSegmentForDocY(int docY) {
+        if (activeProseSegments.isEmpty()) {
+            return null;
+        }
+        ProseSegment best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (ProseSegment seg : activeProseSegments) {
+            if (seg.textView.getLayout() == null) {
+                continue;
+            }
+            int top = getViewTopInScroll(seg.textView);
+            int bottom = top + seg.textView.getHeight();
+            if (docY >= top && docY < bottom) {
+                return seg;
+            }
+            int dist = docY < top ? (top - docY) : (docY - bottom);
+            if (dist < bestDistance) {
+                bestDistance = dist;
+                best = seg;
+            }
+        }
+        return best;
+    }
+
+    @Nullable
+    private ProseSegment findProseSegmentForCharOffset(int charOffset) {
+        ProseSegment matched = null;
+        for (ProseSegment seg : activeProseSegments) {
+            if (seg.textView.getLayout() == null) {
+                continue;
+            }
+            if (matched == null || seg.startCharOffset <= charOffset) {
+                matched = seg;
+            } else {
+                break;
+            }
+        }
+        return matched;
+    }
+
+    private boolean isRichVisualWithoutProse() {
+        return activeProseSegments.isEmpty()
+                && layoutRichChapterContainer != null
+                && layoutRichChapterContainer.getVisibility() == View.VISIBLE
+                && layoutRichChapterContainer.getChildCount() > 0;
     }
 
     private void runAfterProseLayout(@NonNull Runnable action) {
@@ -597,9 +1037,19 @@ public class EbookReaderActivity extends AppCompatActivity {
             }
             View child = scrollContent.getChildAt(0);
             boolean layoutPending = scrollContent.isLayoutRequested()
-                    || (tvProseBody != null && tvProseBody.isLayoutRequested());
-            if (!layoutPending && scrollContent.getHeight() > 0 && child.getHeight() > 0
-                    && (tvProseBody == null || tvProseBody.getLayout() != null || tvProseBody.length() == 0)) {
+                    || (layoutRichChapterContainer != null
+                    && layoutRichChapterContainer.getVisibility() == View.VISIBLE
+                    && layoutRichChapterContainer.isLayoutRequested());
+            if (!layoutPending) {
+                for (ProseSegment seg : activeProseSegments) {
+                    if (seg.textView.isLayoutRequested()
+                            || (seg.textView.getLayout() == null && seg.textView.length() > 0)) {
+                        layoutPending = true;
+                        break;
+                    }
+                }
+            }
+            if (!layoutPending && scrollContent.getHeight() > 0 && child.getHeight() > 0) {
                 action.run();
                 return;
             }
@@ -635,6 +1085,7 @@ public class EbookReaderActivity extends AppCompatActivity {
             }
             isRestoringPosition = false;
             updateScrollProgress(scrollContent);
+            syncReadingGuideVisual();
         });
     }
 
@@ -655,23 +1106,37 @@ public class EbookReaderActivity extends AppCompatActivity {
             int currentSizeSp = settingsDao.getReaderFontSizeSp();
 
             int targetY;
-            if (currentSizeSp == book.getTextSizeSp()
+            int preferredOffset = (guideEnabled && guideCharOffset > 0) ? guideCharOffset : book.getCharOffset();
+            ProseSegment targetSeg = preferredOffset > 0 ? findProseSegmentForCharOffset(preferredOffset) : null;
+            if (guideEnabled && preferredOffset > 0 && targetSeg != null && targetSeg.textView.getLayout() != null) {
+                Layout layout = targetSeg.textView.getLayout();
+                int localOffset = Math.max(0, Math.min(preferredOffset - targetSeg.startCharOffset,
+                        Math.max(0, targetSeg.textView.length() - 1)));
+                int line = layout.getLineForOffset(localOffset);
+                int lineTopDocY = getViewTopInScroll(targetSeg.textView) + layout.getLineTop(line);
+                int lineH = Math.max(1, layout.getLineBottom(line) - layout.getLineTop(line));
+                targetY = ReadingGuideHelper.computeTargetScrollYForLine(
+                        lineTopDocY, lineH, viewportH, guideViewportFraction, maxScroll);
+            } else if (currentSizeSp == book.getTextSizeSp()
                     && book.getScrollMaxHeight() > 0
                     && Math.abs(maxPageH - book.getScrollMaxHeight()) <= 4) {
                 targetY = Math.min(maxScroll, book.getScrollY());
-            } else if (book.getCharOffset() > 0
-                    && tvProseBody != null
-                    && tvProseBody.getLayout() != null
-                    && tvProseBody.getText() != null) {
-                int clampedOffset = Math.min(book.getCharOffset(), Math.max(0, tvProseBody.getText().length() - 1));
-                int line = tvProseBody.getLayout().getLineForOffset(clampedOffset);
-                targetY = Math.min(maxScroll, Math.max(0, tvProseBody.getTop() + tvProseBody.getLayout().getLineTop(line)));
+            } else if (targetSeg != null && targetSeg.textView.getLayout() != null) {
+                Layout layout = targetSeg.textView.getLayout();
+                int localOffset = Math.max(0, Math.min(book.getCharOffset() - targetSeg.startCharOffset,
+                        Math.max(0, targetSeg.textView.length() - 1)));
+                int line = layout.getLineForOffset(localOffset);
+                targetY = Math.min(
+                        maxScroll,
+                        Math.max(0, getViewTopInScroll(targetSeg.textView) + layout.getLineTop(line))
+                );
             } else {
                 targetY = Math.min(maxScroll, (int) ((book.getScrollPermille() * (long) maxScroll) / 10000L));
             }
             scrollContent.scrollTo(0, targetY);
             isRestoringPosition = false;
             updateScrollProgress(scrollContent);
+            syncReadingGuideVisual();
         });
     }
 
@@ -736,8 +1201,360 @@ public class EbookReaderActivity extends AppCompatActivity {
             );
         }
         book.setLastOpenedAt(System.currentTimeMillis());
+        saveReadingGuidePosition();
         titleDao.update(book);
         PlaybackSessionManager.getInstance().syncActiveTitle(book);
+    }
+
+    private void saveReadingGuidePosition() {
+        if (book != null && settingsDao != null) {
+            settingsDao.setReaderGuideViewportFraction(guideViewportFraction);
+            settingsDao.setReaderGuidePositionRaw(
+                    book.getId(),
+                    ReadingGuideHelper.encodeMarker(currentChapterIndex, guideCharOffset, guideVerticalFraction)
+            );
+        }
+    }
+
+    private void updateGuideSafeBounds() {
+        if (readingGuideOverlay == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        float topSafe = immersiveHudHidden
+                ? 16f * density
+                : getResources().getDimension(R.dimen.top_bar_height) + 8f * density;
+        float bottomSafe = (!immersiveHudHidden && readerBottomDock != null && readerBottomDock.getHeight() > 0)
+                ? readerBottomDock.getHeight() + 20f * density
+                : 24f * density;
+        readingGuideOverlay.setSafeVerticalBounds(topSafe, bottomSafe);
+    }
+
+    private void syncReadingGuideVisual() {
+        if (readingGuideOverlay == null || scrollContent == null || btnJumpToReadingMarker == null) {
+            return;
+        }
+        if (!guideEnabled) {
+            readingGuideOverlay.setBandVisible(false);
+            readingGuideOverlay.setVisibility(View.GONE);
+            btnJumpToReadingMarker.setVisibility(View.GONE);
+            return;
+        }
+        if (readingGuideOverlay.getVisibility() != View.VISIBLE) {
+            readingGuideOverlay.setVisibility(View.VISIBLE);
+        }
+        readingGuideOverlay.setPinnedMode(guidePinnedMode);
+        updateGuideSafeBounds();
+
+        int scrollY = Math.max(0, scrollContent.getScrollY());
+        int viewportH = scrollContent.getHeight();
+        if (viewportH <= 0 || scrollContent.getChildCount() == 0) {
+            return;
+        }
+        int docH = Math.max(1, scrollContent.getChildAt(0).getHeight());
+
+        boolean isPdfMode = layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE;
+        if (!isPdfMode && !isRichVisualWithoutProse()) {
+            if (!guidePinnedMode) {
+                if (readingGuideOverlay.isDragging()) {
+                    return;
+                }
+                float anchorViewportY = viewportH * guideViewportFraction;
+                float docY = scrollY + anchorViewportY;
+                ProseSegment seg = findProseSegmentForDocY(Math.round(docY));
+                if (seg == null || seg.textView.getLayout() == null || seg.textView.length() == 0) {
+                    readingGuideOverlay.setBandVisible(false);
+                    btnJumpToReadingMarker.setVisibility(View.GONE);
+                    return;
+                }
+                Layout layout = seg.textView.getLayout();
+                int lineCount = Math.max(1, layout.getLineCount());
+                int proseTopInScroll = getViewTopInScroll(seg.textView);
+                int localY = Math.max(0, Math.round(docY - proseTopInScroll));
+                int line = Math.max(0, Math.min(lineCount - 1, layout.getLineForVertical(localY)));
+                float screenTop = proseTopInScroll + layout.getLineTop(line) - scrollY;
+                float screenBottom = proseTopInScroll + layout.getLineBottom(line) - scrollY;
+                readingGuideOverlay.setBandBounds(screenTop, screenBottom);
+                readingGuideOverlay.setBandVisible(true);
+                btnJumpToReadingMarker.setVisibility(View.GONE);
+                guideCharOffset = seg.startCharOffset + layout.getLineStart(line);
+                lastSnappedLineIndex = line;
+                guideVerticalFraction = ReadingGuideHelper.clamp01(docY / docH);
+            } else {
+                ProseSegment seg = findProseSegmentForCharOffset(guideCharOffset);
+                if (seg == null || seg.textView.getLayout() == null || seg.textView.length() == 0) {
+                    readingGuideOverlay.setBandVisible(false);
+                    btnJumpToReadingMarker.setVisibility(View.GONE);
+                    return;
+                }
+                Layout layout = seg.textView.getLayout();
+                int lineCount = Math.max(1, layout.getLineCount());
+                int proseTopInScroll = getViewTopInScroll(seg.textView);
+                int localOffset = Math.max(0, Math.min(guideCharOffset - seg.startCharOffset,
+                        Math.max(0, seg.textView.length() - 1)));
+                int line = Math.max(0, Math.min(lineCount - 1, layout.getLineForOffset(localOffset)));
+                float screenTop = proseTopInScroll + layout.getLineTop(line) - scrollY;
+                float screenBottom = proseTopInScroll + layout.getLineBottom(line) - scrollY;
+                int offscreen = ReadingGuideHelper.resolveOffscreenDirection(screenTop, screenBottom, viewportH);
+                if (offscreen == 0) {
+                    readingGuideOverlay.setBandBounds(screenTop, screenBottom);
+                    readingGuideOverlay.setBandVisible(true);
+                    btnJumpToReadingMarker.setVisibility(View.GONE);
+                } else {
+                    readingGuideOverlay.setBandVisible(false);
+                    showJumpBackButton(offscreen);
+                }
+            }
+            return;
+        }
+
+        float bandHalf = 14f * getResources().getDisplayMetrics().density;
+        if (!guidePinnedMode) {
+            if (readingGuideOverlay.isDragging()) {
+                return;
+            }
+            float clampedY = readingGuideOverlay.clampCenterY(viewportH * guideViewportFraction);
+            readingGuideOverlay.setBandBounds(clampedY - bandHalf, clampedY + bandHalf);
+            readingGuideOverlay.setBandVisible(true);
+            btnJumpToReadingMarker.setVisibility(View.GONE);
+            guideVerticalFraction = ReadingGuideHelper.clamp01((scrollY + clampedY) / docH);
+        } else {
+            float screenY = guideVerticalFraction * docH - scrollY;
+            int offscreen = ReadingGuideHelper.resolveOffscreenDirection(
+                    screenY - bandHalf, screenY + bandHalf, viewportH);
+            if (offscreen == 0) {
+                readingGuideOverlay.setBandBounds(screenY - bandHalf, screenY + bandHalf);
+                readingGuideOverlay.setBandVisible(true);
+                btnJumpToReadingMarker.setVisibility(View.GONE);
+            } else {
+                readingGuideOverlay.setBandVisible(false);
+                showJumpBackButton(offscreen);
+            }
+        }
+    }
+
+    private void showJumpBackButton(int offscreenDirection) {
+        if (btnJumpToReadingMarker == null) {
+            return;
+        }
+        String prefix = offscreenDirection < 0 ? "↑ " : "↓ ";
+        btnJumpToReadingMarker.setText(prefix + getString(R.string.reader_guide_jump_back));
+        btnJumpToReadingMarker.setVisibility(View.VISIBLE);
+    }
+
+    private void handleReadingGuideDragged(float centerScreenY) {
+        if (scrollContent == null || readingGuideOverlay == null) {
+            return;
+        }
+        int viewportH = Math.max(1, scrollContent.getHeight());
+        guideViewportFraction = ReadingGuideHelper.clampViewportFraction(centerScreenY / viewportH);
+        int scrollY = Math.max(0, scrollContent.getScrollY());
+        int docH = scrollContent.getChildCount() > 0 ? Math.max(1, scrollContent.getChildAt(0).getHeight()) : 1;
+
+        boolean isPdfMode = layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE;
+        ProseSegment seg = (!isPdfMode && !isRichVisualWithoutProse())
+                ? findProseSegmentForDocY(Math.round(scrollY + centerScreenY))
+                : null;
+        if (seg != null && seg.textView.getLayout() != null && seg.textView.length() > 0) {
+            Layout layout = seg.textView.getLayout();
+            int proseTopInScroll = getViewTopInScroll(seg.textView);
+            int localY = Math.max(0, Math.round(scrollY + centerScreenY - proseTopInScroll));
+            int line = Math.max(0, Math.min(layout.getLineCount() - 1, layout.getLineForVertical(localY)));
+            float screenTop = proseTopInScroll + layout.getLineTop(line) - scrollY;
+            float screenBottom = proseTopInScroll + layout.getLineBottom(line) - scrollY;
+            readingGuideOverlay.setBandBounds(screenTop, screenBottom);
+            readingGuideOverlay.setBandVisible(true);
+            btnJumpToReadingMarker.setVisibility(View.GONE);
+            guideCharOffset = seg.startCharOffset + layout.getLineStart(line);
+            guideVerticalFraction = ReadingGuideHelper.clamp01((scrollY + centerScreenY) / docH);
+            if (line != lastSnappedLineIndex) {
+                lastSnappedLineIndex = line;
+                readingGuideOverlay.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+        } else {
+            float bandHalf = 14f * getResources().getDisplayMetrics().density;
+            readingGuideOverlay.setBandBounds(centerScreenY - bandHalf, centerScreenY + bandHalf);
+            readingGuideOverlay.setBandVisible(true);
+            btnJumpToReadingMarker.setVisibility(View.GONE);
+            guideVerticalFraction = ReadingGuideHelper.clamp01((scrollY + centerScreenY) / docH);
+        }
+    }
+
+    private void jumpBackToReadingMarker() {
+        if (scrollContent == null || scrollContent.getChildCount() == 0) {
+            return;
+        }
+        int viewportH = Math.max(1, scrollContent.getHeight());
+        int maxScroll = Math.max(0, scrollContent.getChildAt(0).getHeight() - viewportH);
+        int targetY;
+        boolean isPdfMode = layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE;
+        ProseSegment seg = (!isPdfMode && !isRichVisualWithoutProse())
+                ? findProseSegmentForCharOffset(guideCharOffset)
+                : null;
+        if (seg != null && seg.textView.getLayout() != null) {
+            Layout layout = seg.textView.getLayout();
+            int localOffset = Math.max(0, Math.min(guideCharOffset - seg.startCharOffset,
+                    Math.max(0, seg.textView.length() - 1)));
+            int line = layout.getLineForOffset(localOffset);
+            int lineTopDocY = getViewTopInScroll(seg.textView) + layout.getLineTop(line);
+            int lineH = Math.max(1, layout.getLineBottom(line) - layout.getLineTop(line));
+            targetY = ReadingGuideHelper.computeTargetScrollYForLine(
+                    lineTopDocY, lineH, viewportH, guideViewportFraction, maxScroll);
+        } else {
+            int docH = Math.max(1, scrollContent.getChildAt(0).getHeight());
+            int anchorY = Math.round(viewportH * ReadingGuideHelper.clampViewportFraction(guideViewportFraction));
+            targetY = Math.max(0, Math.min(maxScroll, Math.round(guideVerticalFraction * docH) - anchorY));
+        }
+        scrollContent.smoothScrollTo(0, targetY);
+    }
+
+    private void updateGuideModeUi() {
+        if (btnGuideToggle != null) {
+            btnGuideToggle.setAlpha(guideEnabled ? 1f : 0.45f);
+            int tintColor = resolveAttrColor(
+                    guideEnabled ? androidx.appcompat.R.attr.colorPrimary : R.attr.ereaderTextMuted);
+            btnGuideToggle.setImageTintList(ColorStateList.valueOf(tintColor));
+        }
+        if (btnGuideOff == null || btnGuideScroll == null || btnGuidePinned == null) {
+            return;
+        }
+        int activeBg = resolveAttrColor(com.google.android.material.R.attr.colorPrimaryContainer);
+        int inactiveBg = resolveAttrColor(R.attr.ereaderContainerBg);
+        int activeText = getColor(R.color.white);
+        int inactiveText = resolveAttrColor(R.attr.ereaderTextSecondary);
+
+        styleGuideButton(btnGuideOff, !guideEnabled, activeBg, inactiveBg, activeText, inactiveText);
+        styleGuideButton(btnGuideScroll, guideEnabled && !guidePinnedMode, activeBg, inactiveBg, activeText, inactiveText);
+        styleGuideButton(btnGuidePinned, guideEnabled && guidePinnedMode, activeBg, inactiveBg, activeText, inactiveText);
+    }
+
+    private static void styleGuideButton(
+            @NonNull MaterialButton button,
+            boolean active,
+            int activeBg,
+            int inactiveBg,
+            int activeText,
+            int inactiveText
+    ) {
+        button.setBackgroundTintList(ColorStateList.valueOf(active ? activeBg : inactiveBg));
+        button.setTextColor(active ? activeText : inactiveText);
+        button.setAlpha(active ? 1f : 0.72f);
+    }
+
+    private int resolveAttrColor(int attrRes) {
+        TypedValue tv = new TypedValue();
+        if (getTheme().resolveAttribute(attrRes, tv, true)) {
+            return tv.data;
+        }
+        return Color.WHITE;
+    }
+
+    private void setImmersiveHudHidden(boolean hidden, boolean animate) {
+        immersiveHudHidden = hidden;
+        if (hidden && typographyHud != null) {
+            typographyHud.setVisibility(View.GONE);
+        }
+        if (readerTopBar == null || readerBottomDock == null) {
+            syncReadingGuideVisual();
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        float topOffset = hidden
+                ? -(readerTopBar.getHeight() > 0 ? readerTopBar.getHeight() : getResources().getDimension(R.dimen.top_bar_height))
+                : 0f;
+        float bottomOffset = hidden
+                ? (readerBottomDock.getHeight() > 0 ? readerBottomDock.getHeight() + 32f * density : 220f * density)
+                : 0f;
+
+        readerTopBar.animate().cancel();
+        readerBottomDock.animate().cancel();
+
+        if (!hidden) {
+            readerTopBar.setVisibility(View.VISIBLE);
+            readerBottomDock.setVisibility(View.VISIBLE);
+        }
+
+        if (!animate) {
+            readerTopBar.setTranslationY(topOffset);
+            readerTopBar.setAlpha(hidden ? 0f : 1f);
+            readerBottomDock.setTranslationY(bottomOffset);
+            readerBottomDock.setAlpha(hidden ? 0f : 1f);
+            if (hidden) {
+                readerTopBar.setVisibility(View.GONE);
+                readerBottomDock.setVisibility(View.GONE);
+            }
+            syncReadingGuideVisual();
+            return;
+        }
+
+        DecelerateInterpolator interpolator = new DecelerateInterpolator();
+        readerTopBar.animate()
+                .translationY(topOffset)
+                .alpha(hidden ? 0f : 1f)
+                .setDuration(200L)
+                .setInterpolator(interpolator)
+                .withEndAction(() -> {
+                    if (hidden && readerTopBar != null) {
+                        readerTopBar.setVisibility(View.GONE);
+                    }
+                })
+                .start();
+
+        readerBottomDock.animate()
+                .translationY(bottomOffset)
+                .alpha(hidden ? 0f : 1f)
+                .setDuration(200L)
+                .setInterpolator(interpolator)
+                .withEndAction(() -> {
+                    if (hidden && readerBottomDock != null) {
+                        readerBottomDock.setVisibility(View.GONE);
+                    }
+                })
+                .start();
+
+        syncReadingGuideVisual();
+    }
+
+    private void adjustReaderFontSizeBy(int deltaSp) {
+        if (deltaSp == 0 || (layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE)) {
+            return;
+        }
+        int currentSize = settingsDao.getReaderFontSizeSp();
+        int nextSize = Math.max(12, Math.min(28, currentSize + deltaSp));
+        if (nextSize != currentSize) {
+            captureScrollStats(scrollContent);
+            settingsDao.setReaderFontSizeSp(nextSize);
+            applyTypographyFromSettings();
+            restoreProsePositionAfterLayout(true);
+        }
+    }
+
+    private void handleSwipeNext() {
+        if (layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE) {
+            if (currentPdfPageZeroBased < pdfTotalPages - 1) {
+                showPdfPage(currentPdfPageZeroBased + 1);
+            }
+            return;
+        }
+        int nextLeaf = ChapterTreeHelper.findNextLeafIndex(chapterTreeRoots, currentChapterIndex);
+        if (nextLeaf > 0) {
+            saveCurrentReadingPosition();
+            loadChapter(nextLeaf, false);
+        }
+    }
+
+    private void handleSwipePrev() {
+        if (layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE) {
+            if (currentPdfPageZeroBased > 0) {
+                showPdfPage(currentPdfPageZeroBased - 1);
+            }
+            return;
+        }
+        int prevLeaf = ChapterTreeHelper.findPreviousLeafIndex(chapterTreeRoots, currentChapterIndex);
+        if (prevLeaf > 0) {
+            saveCurrentReadingPosition();
+            loadChapter(prevLeaf, false);
+        }
     }
 
     private void applyTypographyFromSettings() {
@@ -745,8 +1562,15 @@ public class EbookReaderActivity extends AppCompatActivity {
         String family = settingsDao.getReaderFontFamily();
 
         tvFontSizeLabel.setText(getString(R.string.reader_font_size_fmt, sizeSp));
+        Typeface tf = "sans-serif".equals(family) ? Typeface.SANS_SERIF : Typeface.SERIF;
         tvProseBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
-        tvProseBody.setTypeface("sans-serif".equals(family) ? Typeface.SANS_SERIF : Typeface.SERIF);
+        tvProseBody.setTypeface(tf);
+        for (ProseSegment seg : activeProseSegments) {
+            if (seg.textView != tvProseBody) {
+                seg.textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+                seg.textView.setTypeface(tf);
+            }
+        }
 
         boolean isSerif = !"sans-serif".equals(family);
         btnFontSerif.setAlpha(isSerif ? 1f : 0.65f);

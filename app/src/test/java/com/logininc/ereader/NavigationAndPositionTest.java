@@ -13,11 +13,16 @@ import com.logininc.ereader.service.BluetoothReconnectWatcher;
 import com.logininc.ereader.service.PlaybackSessionManager;
 import com.logininc.ereader.service.SleepTimerController;
 import com.logininc.ereader.util.ChapterTreeHelper;
+import com.logininc.ereader.util.ExternalFileImportHelper;
 import com.logininc.ereader.util.FileScanner;
+import com.logininc.ereader.util.IndexToolbarHelper;
 import com.logininc.ereader.util.M4BParser;
 import com.logininc.ereader.util.MiniPlayerSwipeHelper;
 import com.logininc.ereader.util.Mp4ChapterParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
+import com.logininc.ereader.util.PlayerGestureHelper;
+import com.logininc.ereader.util.ReaderGestureHelper;
+import com.logininc.ereader.util.ReadingGuideHelper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -30,6 +35,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class NavigationAndPositionTest {
@@ -346,5 +352,153 @@ public class NavigationAndPositionTest {
                 MiniPlayerSwipeHelper.SwipeAction.NONE,
                 MiniPlayerSwipeHelper.classifySwipe(true, true, 20f, 100f, 900f, 2f)
         );
+    }
+
+    @Test
+    public void playerSwipeDownAndArtworkGesturesClassifyCorrectly() {
+        float density = 2f;
+        // Distance threshold = max(96*2=192, 1600*0.22=352) -> 352px; velocity threshold = dy > 56 && vy > 1800
+        assertTrue(PlayerGestureHelper.shouldCollapseOnSwipeDown(400f, 100f, 1600f, density));
+        assertTrue(PlayerGestureHelper.shouldCollapseOnSwipeDown(70f, 2100f, 1600f, density));
+        assertFalse(PlayerGestureHelper.shouldCollapseOnSwipeDown(120f, 400f, 1600f, density));
+        assertFalse(PlayerGestureHelper.shouldCollapseOnSwipeDown(-200f, -1500f, 1600f, density));
+
+        assertEquals(
+                PlayerGestureHelper.ArtworkSwipeAction.NEXT_CHAPTER,
+                PlayerGestureHelper.classifyArtworkSwipe(-130f, -200f, density)
+        );
+        assertEquals(
+                PlayerGestureHelper.ArtworkSwipeAction.NEXT_CHAPTER,
+                PlayerGestureHelper.classifyArtworkSwipe(-50f, -1700f, density)
+        );
+        assertEquals(
+                PlayerGestureHelper.ArtworkSwipeAction.PREV_CHAPTER,
+                PlayerGestureHelper.classifyArtworkSwipe(130f, 200f, density)
+        );
+        assertEquals(
+                PlayerGestureHelper.ArtworkSwipeAction.NONE,
+                PlayerGestureHelper.classifyArtworkSwipe(30f, 200f, density)
+        );
+
+        assertTrue(PlayerGestureHelper.isLeftHalfTap(100f, 460f));
+        assertFalse(PlayerGestureHelper.isLeftHalfTap(350f, 460f));
+        assertFalse(PlayerGestureHelper.isLeftHalfTap(0f, 0f));
+    }
+
+    @Test
+    public void indexToolbarHorizontalSwipeSwitchesTabsWithinBounds() {
+        float density = 2f;
+        // Swipe left advances tab up to TAB_COUNT - 1
+        assertEquals(1, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(0, 3, -140f, 10f, -200f, density));
+        assertEquals(2, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(1, 3, -60f, 5f, -1700f, density));
+        assertEquals(2, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(2, 3, -160f, 5f, -1800f, density));
+
+        // Swipe right retreats tab down to 0
+        assertEquals(1, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(2, 3, 140f, 10f, 200f, density));
+        assertEquals(0, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(0, 3, 140f, 10f, 200f, density));
+
+        // Vertical-dominant drags must never switch tabs
+        assertEquals(1, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(1, 3, -140f, 120f, -1900f, density));
+        assertEquals(1, IndexToolbarHelper.resolveTabAfterHorizontalSwipe(1, 3, 30f, 5f, 200f, density));
+    }
+
+    @Test
+    public void readingGuideMathEncodesDecodesScrollsAndAutoScrolls() {
+        String encoded = ReadingGuideHelper.encodeMarker(4, 1234, 0.5678f);
+        ReadingGuideHelper.MarkerPosition decoded = ReadingGuideHelper.decodeMarker(encoded);
+        assertNotNull(decoded);
+        assertEquals(4, decoded.chapterIndex);
+        assertEquals(1234, decoded.charOffset);
+        assertEquals(0.5678f, decoded.verticalFraction, 0.001f);
+
+        assertNull(ReadingGuideHelper.decodeMarker(null));
+        assertNull(ReadingGuideHelper.decodeMarker(""));
+        assertNull(ReadingGuideHelper.decodeMarker("bad"));
+        assertNull(ReadingGuideHelper.decodeMarker("0:10:0.5"));
+        assertNull(ReadingGuideHelper.decodeMarker("1:-5:0.5"));
+
+        assertEquals(ReadingGuideHelper.MIN_VIEWPORT_FRACTION,
+                ReadingGuideHelper.clampViewportFraction(0.01f), 0.0001f);
+        assertEquals(ReadingGuideHelper.MAX_VIEWPORT_FRACTION,
+                ReadingGuideHelper.clampViewportFraction(0.99f), 0.0001f);
+        assertEquals(0.50f, ReadingGuideHelper.clampViewportFraction(0.50f), 0.0001f);
+
+        // Place line center (1000 + 20 = 1020) at 34% of 1000px viewport (340px) -> scrollY = 680
+        assertEquals(680, ReadingGuideHelper.computeTargetScrollYForLine(1000, 40, 1000, 0.34f, 3000));
+        // Clamps to [0, maxScrollY]
+        assertEquals(0, ReadingGuideHelper.computeTargetScrollYForLine(50, 40, 1000, 0.50f, 3000));
+        assertEquals(900, ReadingGuideHelper.computeTargetScrollYForLine(2000, 40, 1000, 0.34f, 900));
+
+        float density = 2f;
+        assertTrue(ReadingGuideHelper.computeAutoScrollDeltaPx(40f, 1600, 100f, 120f, density) < 0);
+        assertEquals(0, ReadingGuideHelper.computeAutoScrollDeltaPx(800f, 1600, 100f, 120f, density));
+        assertTrue(ReadingGuideHelper.computeAutoScrollDeltaPx(1480f, 1600, 100f, 120f, density) > 0);
+
+        assertEquals(-1, ReadingGuideHelper.resolveOffscreenDirection(-80f, -10f, 1600));
+        assertEquals(1, ReadingGuideHelper.resolveOffscreenDirection(1650f, 1700f, 1600));
+        assertEquals(0, ReadingGuideHelper.resolveOffscreenDirection(200f, 240f, 1600));
+    }
+
+    @Test
+    public void readerGestureClassifierHandlesHorizontalSwipeAndPinchSteps() {
+        float density = 2f;
+        assertEquals(
+                ReaderGestureHelper.HorizontalAction.NEXT,
+                ReaderGestureHelper.classifyHorizontalSwipe(-260f, 20f, -300f, 1000f, density)
+        );
+        assertEquals(
+                ReaderGestureHelper.HorizontalAction.PREV,
+                ReaderGestureHelper.classifyHorizontalSwipe(260f, 15f, 300f, 1000f, density)
+        );
+        // Fast horizontal fling (> 950*2 = 1900 px/s) with > 40*2 = 80px distance
+        assertEquals(
+                ReaderGestureHelper.HorizontalAction.NEXT,
+                ReaderGestureHelper.classifyHorizontalSwipe(-100f, 10f, -2100f, 1000f, density)
+        );
+        // Diagonal/vertical scroll rejected when |dx| <= |dy| * 2
+        assertEquals(
+                ReaderGestureHelper.HorizontalAction.NONE,
+                ReaderGestureHelper.classifyHorizontalSwipe(-250f, 150f, -2500f, 1000f, density)
+        );
+
+        assertEquals(2, ReaderGestureHelper.resolvePinchFontStep(1.15f));
+        assertEquals(-2, ReaderGestureHelper.resolvePinchFontStep(0.86f));
+        assertEquals(0, ReaderGestureHelper.resolvePinchFontStep(1.04f));
+    }
+
+    @Test
+    public void externalFileImportHelperDetectsFormatsInfersExtensionsAndBuildsStableNames() {
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("romanzo.epub", null));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("manuale.pdf", null));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("audiolibro.m4b", null));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "application/epub+zip"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "application/epub"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "application/pdf"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "audio/x-m4b"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "audio/m4b"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "audio/mp4"));
+        assertTrue(ExternalFileImportHelper.isSupportedExternalFile("file", "application/x-m4b"));
+
+        assertFalse(ExternalFileImportHelper.isSupportedExternalFile("photo.jpg", "image/png"));
+        assertFalse(ExternalFileImportHelper.isSupportedExternalFile("archive.zip", "application/zip"));
+
+        assertEquals(".m4b", ExternalFileImportHelper.inferExtension("Book.Vol.1.M4B", "application/octet-stream"));
+        assertEquals(".epub", ExternalFileImportHelper.inferExtension("download_42", "application/epub+zip"));
+        assertEquals(".m4b", ExternalFileImportHelper.inferExtension("download_43", "audio/x-m4b"));
+        assertEquals(".pdf", ExternalFileImportHelper.inferExtension("download_44", "application/pdf"));
+
+        assertEquals(".pdf", ExternalFileImportHelper.sniffExtensionFromHeader("%PDF-1.7\n".getBytes(StandardCharsets.US_ASCII), 9));
+        assertEquals(".epub", ExternalFileImportHelper.sniffExtensionFromHeader(new byte[]{0x50, 0x4B, 0x03, 0x04, 0x14, 0x00}, 6));
+        byte[] m4bHeader = new byte[]{0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'M', '4', 'B', ' '};
+        assertEquals(".m4b", ExternalFileImportHelper.sniffExtensionFromHeader(m4bHeader, m4bHeader.length));
+        assertEquals("", ExternalFileImportHelper.sniffExtensionFromHeader("plain text".getBytes(StandardCharsets.US_ASCII), 10));
+
+        assertEquals("my_book.epub", ExternalFileImportHelper.sanitizeFileName("../dir/my:book", ".epub"));
+        assertEquals("document.m4b", ExternalFileImportHelper.sanitizeFileName("...", ".m4b"));
+
+        String first = ExternalFileImportHelper.buildManagedFileName("Dune.m4b", 123_456L, "content://provider.a/1");
+        String second = ExternalFileImportHelper.buildManagedFileName("Dune.m4b", 123_456L, "content://provider.b/99");
+        assertEquals(first, second);
+        assertTrue(first.endsWith("_Dune.m4b"));
     }
 }

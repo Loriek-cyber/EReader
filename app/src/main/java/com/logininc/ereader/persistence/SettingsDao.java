@@ -23,6 +23,8 @@ public class SettingsDao {
     public static final String METADATA_SOURCE_AUDNEXUS = "AUDNEXUS";
     public static final String BLUETOOTH_SKIP_TIME = "TIME";
     public static final String BLUETOOTH_SKIP_CHAPTER = "CHAPTER";
+    public static final String GUIDE_MODE_SCROLL = "SCROLL";
+    public static final String GUIDE_MODE_PINNED = "PINNED";
 
     public static final String KEY_PROFILE_NAME = "profile_name";
     public static final String KEY_EBOOK_FOLDER_URI = "ebook_folder_uri";
@@ -46,6 +48,10 @@ public class SettingsDao {
     public static final String KEY_AUTO_BOOKMARK = "auto_bookmark";
     public static final String KEY_ACTIVE_SESSION_TITLE_ID = "active_session_title_id";
     public static final String KEY_ACTIVE_SESSION_PLAYING = "active_session_playing";
+    public static final String KEY_READER_GUIDE_ENABLED = "reader_guide_enabled";
+    public static final String KEY_READER_GUIDE_MODE = "reader_guide_mode";
+    public static final String KEY_READER_GUIDE_VIEWPORT_FRAC = "reader_guide_viewport_frac";
+    public static final String KEY_READER_GUIDE_POS_PREFIX = "reader_guide_pos_";
 
     private final EReaderDbHelper dbHelper;
 
@@ -299,5 +305,43 @@ public class SettingsDao {
 
     public void setActiveSessionPlaying(boolean playing) {
         putBoolean(KEY_ACTIVE_SESSION_PLAYING, playing);
+    }
+
+    public boolean isReaderGuideEnabled() {
+        return getBoolean(KEY_READER_GUIDE_ENABLED, true);
+    }
+
+    public void setReaderGuideEnabled(boolean enabled) {
+        putBoolean(KEY_READER_GUIDE_ENABLED, enabled);
+    }
+
+    @NonNull
+    public String getReaderGuideMode() {
+        String raw = getString(KEY_READER_GUIDE_MODE, GUIDE_MODE_SCROLL);
+        return GUIDE_MODE_PINNED.equals(raw) ? GUIDE_MODE_PINNED : GUIDE_MODE_SCROLL;
+    }
+
+    public void setReaderGuideMode(@NonNull String mode) {
+        putString(
+                KEY_READER_GUIDE_MODE,
+                GUIDE_MODE_PINNED.equals(mode) ? GUIDE_MODE_PINNED : GUIDE_MODE_SCROLL
+        );
+    }
+
+    public float getReaderGuideViewportFraction() {
+        return Math.max(0.12f, Math.min(0.80f, getFloat(KEY_READER_GUIDE_VIEWPORT_FRAC, 0.34f)));
+    }
+
+    public void setReaderGuideViewportFraction(float fraction) {
+        putFloat(KEY_READER_GUIDE_VIEWPORT_FRAC, Math.max(0.12f, Math.min(0.80f, fraction)));
+    }
+
+    @NonNull
+    public String getReaderGuidePositionRaw(int bookId) {
+        return getString(KEY_READER_GUIDE_POS_PREFIX + bookId, "");
+    }
+
+    public void setReaderGuidePositionRaw(int bookId, @NonNull String encoded) {
+        putString(KEY_READER_GUIDE_POS_PREFIX + bookId, encoded);
     }
 }

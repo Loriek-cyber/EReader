@@ -34,6 +34,7 @@ import com.logininc.ereader.persistence.DatabaseContract.TitleEntry;
 import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
+import com.logininc.ereader.util.ExternalFileImportHelper;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.M4BParser;
 import com.logininc.ereader.util.NavigationFlowHelper;
@@ -473,6 +474,7 @@ public class AudiobooksActivity extends AppCompatActivity {
                         PlaybackSessionManager.getInstance().stopAndClearSession(this);
                     }
                     titleDao.deleteById(item.getId());
+                    ExternalFileImportHelper.deleteManagedCopyIfApplicable(this, item.getContentUri());
                     refreshAudiobooks();
                 })
                 .setNegativeButton(R.string.action_cancel, null)

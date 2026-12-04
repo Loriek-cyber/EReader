@@ -1,14 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/playerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/ereaderSurfaceBg"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
+    <!-- Top Drag Handle Pill -->
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:alpha="0.55"
+        android:background="@drawable/bg_mini_drag_handle" />
+
     <!-- Top Navigation Bar -->
     <LinearLayout
+        android:id="@+id/playerTopBar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/top_bar_height"
         android:gravity="center_vertical"
@@ -39,19 +50,13 @@
             android:textColor="?attr/ereaderTextMuted"
             android:textSize="11sp" />
 
-        <ImageButton
-            android:id="@+id/btnPlayerStop"
+        <Space
             android:layout_width="@dimen/touch_target_min"
-            android:layout_height="@dimen/touch_target_min"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/cd_stop_session"
-            android:padding="12dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_close"
-            app:tint="@color/error" />
+            android:layout_height="1dp" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollAudioPlayer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -79,6 +84,7 @@
                     android:background="@drawable/bg_ambient_glow" />
 
                 <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardPlayerArtwork"
                     style="@style/Widget.EReader.Card.Elevated"
                     android:layout_width="230dp"
                     android:layout_height="300dp"
@@ -143,6 +149,21 @@
                             android:scaleType="centerInside"
                             android:src="@drawable/ic_bookmark"
                             app:tint="?attr/ereaderTextAccent" />
+
+                        <!-- Double-Tap Seek Feedback Badge -->
+                        <TextView
+                            android:id="@+id/tvArtworkSeekFeedback"
+                            style="@style/TextAppearance.EReader.HeadlineSm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:background="@drawable/bg_seek_feedback_pill"
+                            android:paddingHorizontal="18dp"
+                            android:paddingVertical="8dp"
+                            android:textColor="@color/white"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
                     </FrameLayout>
                 </com.google.android.material.card.MaterialCardView>
             </FrameLayout>
@@ -156,9 +177,12 @@
                 android:orientation="vertical">
 
                 <LinearLayout
+                    android:id="@+id/btnPlayerChapterPill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_chip_default"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="@dimen/space_md"

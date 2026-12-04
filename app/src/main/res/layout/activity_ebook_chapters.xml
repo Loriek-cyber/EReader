@@ -71,6 +71,7 @@
         </LinearLayout>
 
         <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollEbookChapters"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -180,99 +181,16 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Segmented Tab Switcher -->
-                <LinearLayout
+                <!-- Grouped Index Control Bar (Tabs + Expanding Search) -->
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_lg"
-                    android:background="@drawable/bg_rounded_container"
-                    android:orientation="horizontal"
-                    android:padding="@dimen/space_xs">
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/tabEbookChapters"
-                        style="@style/Widget.EReader.Button.Primary"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:minHeight="@dimen/touch_target_min"
-                        android:paddingHorizontal="@dimen/space_xs"
-                        android:paddingVertical="@dimen/space_xs"
-                        android:textSize="12sp"
-                        app:cornerRadius="@dimen/radius_sm" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/tabEbookBookmarks"
-                        style="@style/Widget.EReader.Button.Secondary"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:minHeight="@dimen/touch_target_min"
-                        android:paddingHorizontal="@dimen/space_xs"
-                        android:paddingVertical="@dimen/space_xs"
-                        android:textColor="?attr/ereaderTextSecondary"
-                        android:textSize="12sp"
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="@dimen/radius_sm"
-                        app:strokeWidth="0dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/tabEbookNotes"
-                        style="@style/Widget.EReader.Button.Secondary"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:minHeight="@dimen/touch_target_min"
-                        android:paddingHorizontal="@dimen/space_xs"
-                        android:paddingVertical="@dimen/space_xs"
-                        android:textColor="?attr/ereaderTextSecondary"
-                        android:textSize="12sp"
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="@dimen/radius_sm"
-                        app:strokeWidth="0dp" />
-                </LinearLayout>
-
-                <!-- Search Bar -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_base"
-                    android:background="@drawable/bg_search_input"
-                    android:gravity="center_vertical"
-                    android:minHeight="@dimen/search_bar_height"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/space_md">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_search"
-                        app:tint="?attr/ereaderTextMuted" />
-
-                    <EditText
-                        android:id="@+id/etEbookChapterSearch"
-                        style="@style/TextAppearance.EReader.BodySm"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_sm"
-                        android:layout_weight="1"
-                        android:background="@null"
-                        android:hint="@string/chapters_search_hint"
-                        android:imeOptions="actionSearch"
-                        android:importantForAutofill="no"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:minHeight="@dimen/search_bar_height"
-                        android:textColor="?attr/ereaderTextPrimary"
-                        android:textColorHint="?attr/ereaderTextMuted" />
-                </LinearLayout>
+                    <include layout="@layout/layout_index_control_bar" />
+                </FrameLayout>
 
                 <!-- Active Chapter Highlighted Card -->
                 <LinearLayout

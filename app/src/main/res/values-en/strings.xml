@@ -262,4 +262,26 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
     <string name="action_close">Close</string>
+
+    <!-- Index Toolbar, Audio Player Gestures & Reader Reading Guide -->
+    <string name="cd_search_index">Search index</string>
+    <string name="cd_reading_guide">Toggle reading guide</string>
+    <string name="index_search_bookmarks_hint">Search bookmarks…</string>
+    <string name="index_search_notes_hint">Search notes…</string>
+    <string name="reader_guide_label">Reading guide</string>
+    <string name="reader_guide_off">Off</string>
+    <string name="reader_guide_mode_scroll">Scroll</string>
+    <string name="reader_guide_mode_pinned">Pinned</string>
+    <string name="reader_guide_enabled_toast">Reading guide active (drag handle or scroll)</string>
+    <string name="reader_guide_disabled_toast">Reading guide hidden</string>
+    <string name="reader_guide_pinned_toast">Reading guide pinned to line</string>
+    <string name="reader_guide_scroll_toast">Reading guide follows scroll</string>
+    <string name="reader_guide_jump_back">Back to mark</string>
+    <string name="player_seek_back_15_badge">-15s</string>
+    <string name="player_seek_forward_30_badge">+30s</string>
+
+    <!-- External File Open Handler -->
+    <string name="external_open_loading">Opening in EReader…</string>
+    <string name="external_open_unsupported">Unsupported format. Use EPUB, PDF, or M4B files.</string>
+    <string name="external_open_error">Unable to import or open the selected file.</string>
 </resources>

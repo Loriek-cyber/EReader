@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/indexControlBarWrapper"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:id="@+id/indexControlBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="6dp"
+        android:background="@drawable/bg_index_toolbar"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:padding="4dp">
+
+        <!-- Grouped Segmented Tabs -->
+        <LinearLayout
+            android:id="@+id/layoutIndexTabs"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnIndexTabChapters"
+                style="@style/Widget.EReader.Button.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1.05"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:textSize="12sp"
+                app:autoSizeMaxTextSize="12sp"
+                app:autoSizeMinTextSize="9.5sp"
+                app:autoSizeStepGranularity="0.5sp"
+                app:autoSizeTextType="uniform"
+                app:backgroundTint="@android:color/transparent"
+                app:cornerRadius="@dimen/radius_md"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnIndexTabBookmarks"
+                style="@style/Widget.EReader.Button.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1.15"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:textSize="12sp"
+                app:autoSizeMaxTextSize="12sp"
+                app:autoSizeMinTextSize="9.5sp"
+                app:autoSizeStepGranularity="0.5sp"
+                app:autoSizeTextType="uniform"
+                app:backgroundTint="@android:color/transparent"
+                app:cornerRadius="@dimen/radius_md"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnIndexTabNotes"
+                style="@style/Widget.EReader.Button.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="0.80"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:textSize="12sp"
+                app:autoSizeMaxTextSize="12sp"
+                app:autoSizeMinTextSize="9.5sp"
+                app:autoSizeStepGranularity="0.5sp"
+                app:autoSizeTextType="uniform"
+                app:backgroundTint="@android:color/transparent"
+                app:cornerRadius="@dimen/radius_md"
+                app:strokeWidth="0dp" />
+        </LinearLayout>
+
+        <View
+            android:id="@+id/dividerIndexSearch"
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:layout_marginHorizontal="4dp"
+            android:background="?attr/ereaderBorderSubtle" />
+
+        <ImageButton
+            android:id="@+id/btnIndexSearchOpen"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_search_index"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_search"
+            app:tint="?attr/ereaderTextAccent" />
+
+        <!-- Expanding Inline Search Box -->
+        <LinearLayout
+            android:id="@+id/layoutIndexSearchExpanded"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="46dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btnIndexSearchClose"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_close"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="?attr/colorPrimary" />
+
+            <EditText
+                android:id="@+id/etIndexSearch"
+                style="@style/TextAppearance.EReader.BodyMd"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@null"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLines="1"
+                android:minHeight="44dp"
+                android:paddingHorizontal="@dimen/space_xs"
+                android:textColor="?attr/ereaderTextPrimary"
+                android:textColorHint="?attr/ereaderTextMuted" />
+
+            <ImageButton
+                android:id="@+id/btnIndexSearchClear"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_cancel"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                android:visibility="gone"
+                app:tint="?attr/ereaderTextMuted" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
