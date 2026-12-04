@@ -19,26 +19,25 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build, Verify & Publish Release APK
+  prepare-media:
+    name: 1. Prepare Version & Random Media
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      seed: ${{ steps.generate.outputs.seed }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '25'
-          cache: 'gradle'
-
       - name: Compute release version
+        id: version
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
@@ -54,12 +53,177 @@ jobs:
             RELEASE_TAG="v${VERSION_NAME}"
           fi
           VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
           echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
-          echo "Building EReader ${VERSION_NAME} (versionCode=${VERSION_CODE}) -> ${RELEASE_TAG}"
+          echo "Prepared EReader ${VERSION_NAME} (versionCode=${VERSION_CODE}) -> ${RELEASE_TAG}"
+
+      - name: Ensure ffmpeg and python3 are available
+        id: deps
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            echo "ERROR: python3 is required on the runner" >&2
+            exit 1
+          fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Generate random audiobook, ebook & metadata fixtures
+        id: generate
+        env:
+          INPUT_SEED: ${{ github.event.inputs.seed }}
+        run: |
+          chmod +x scripts/generate_random_media.py scripts/verify_release_apk.sh scripts/summarize_junit_xml.py
+          FIXTURES_DIR="$RUNNER_TEMP/ci_fixtures_assets/ci_fixtures"
+          mkdir -p "$FIXTURES_DIR"
+          if [ -n "${INPUT_SEED:-}" ]; then
+            python3 scripts/generate_random_media.py \
+              --output-dir "$FIXTURES_DIR" \
+              --seed "$INPUT_SEED" \
+              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
+          else
+            python3 scripts/generate_random_media.py \
+              --output-dir "$FIXTURES_DIR" \
+              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
+          fi
+          GEN_SEED="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["seed"])' "$FIXTURES_DIR/manifest.json")"
+          echo "seed=${GEN_SEED}" >> "$GITHUB_OUTPUT"
+          echo "GEN_SEED=${GEN_SEED}" >> "$GITHUB_ENV"
+
+      - name: Upload random media fixtures
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-random-fixtures
+          path: ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures
+          retention-days: 1
+
+      - name: Write stage summary
+        if: always()
+        env:
+          OUTCOME_VERSION: ${{ steps.version.outcome }}
+          OUTCOME_DEPS: ${{ steps.deps.outcome }}
+          OUTCOME_GEN: ${{ steps.generate.outcome }}
+          OUTCOME_UPLOAD: ${{ steps.upload.outcome }}
+        run: |
+          {
+            echo "### 1. Prepare Version & Random Media"
+            echo ""
+            echo "- **Version:** \`${VERSION_NAME:-N/A}\` (code \`${VERSION_CODE:-N/A}\`) • **Tag:** \`${RELEASE_TAG:-N/A}\` • **Seed:** \`${GEN_SEED:-N/A}\`"
+            echo ""
+            echo "| Sub-step | Outcome |"
+            echo "|---|---|"
+            echo "| Compute release version | \`${OUTCOME_VERSION}\` |"
+            echo "| Ensure ffmpeg & python3 | \`${OUTCOME_DEPS}\` |"
+            echo "| Generate random media fixtures | \`${OUTCOME_GEN}\` |"
+            echo "| Upload fixtures artifact | \`${OUTCOME_UPLOAD}\` |"
+            echo ""
+            if [ -f "$RUNNER_TEMP/ci_fixtures_summary.md" ]; then
+              cat "$RUNNER_TEMP/ci_fixtures_summary.md"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  unit-tests:
+    name: 2. Unit Tests & Media Parsers
+    needs: [prepare-media]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'gradle'
+
+      - name: Download random media fixtures
+        id: download_fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-random-fixtures
+          path: ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures
+
+      - name: Run JVM unit tests & random media parser validation
+        id: run_tests
+        run: |
+          chmod +x gradlew scripts/summarize_junit_xml.py
+          ./gradlew testDebugUnitTest \
+            -PciFixturesDir="$RUNNER_TEMP/ci_fixtures_assets/ci_fixtures" \
+            -PciFixturesRequired=true
+
+      - name: Write unit tests summary
+        if: always()
+        env:
+          SEED: ${{ needs.prepare-media.outputs.seed }}
+          OUTCOME_DL: ${{ steps.download_fixtures.outcome }}
+          OUTCOME_TESTS: ${{ steps.run_tests.outcome }}
+        run: |
+          python3 scripts/summarize_junit_xml.py \
+            --results-dir "app/build/test-results/testDebugUnitTest" \
+            --output-md "$RUNNER_TEMP/unit-tests-summary.md" \
+            --title "2. Unit Tests & Media Parsers (seed=${SEED})" || true
+          {
+            echo "| Sub-step | Outcome |"
+            echo "|---|---|"
+            echo "| Download fixtures | \`${OUTCOME_DL}\` |"
+            echo "| Run JVM unit tests | \`${OUTCOME_TESTS}\` |"
+            echo ""
+            if [ -f "$RUNNER_TEMP/unit-tests-summary.md" ]; then
+              cat "$RUNNER_TEMP/unit-tests-summary.md"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-${{ needs.prepare-media.outputs.release_tag }}
+          path: app/build/test-results/testDebugUnitTest
+          retention-days: 14
+          if-no-files-found: warn
+
+  build-apks:
+    name: 3. Build Release & Test APKs
+    needs: [prepare-media]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      release_apk_sha256: ${{ steps.build_release.outputs.release_apk_sha256 }}
+    env:
+      VERSION_NAME: ${{ needs.prepare-media.outputs.version_name }}
+      RELEASE_TAG: ${{ needs.prepare-media.outputs.release_tag }}
+      VERSION_CODE: ${{ needs.prepare-media.outputs.version_code }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'gradle'
+
+      - name: Download random media fixtures
+        id: download_fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-random-fixtures
+          path: ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures
 
       - name: Configure release signing
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -76,61 +240,109 @@ jobs:
             echo "Using repository release keystore (keystore/ereader-release.jks)."
           fi
 
-      - name: Ensure ffmpeg and python3 are available
+      - name: Assemble clean release APK & lock SHA-256
+        id: build_release
         run: |
-          if ! command -v python3 >/dev/null 2>&1; then
-            echo "ERROR: python3 is required on the runner" >&2
-            exit 1
-          fi
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
-          ffmpeg -version | head -n 1
-
-      - name: Generate random audiobook, ebook & metadata fixtures
-        env:
-          INPUT_SEED: ${{ github.event.inputs.seed }}
-        run: |
-          chmod +x scripts/generate_random_media.py scripts/verify_release_apk.sh
-          FIXTURES_ROOT="$RUNNER_TEMP/ci_fixtures_assets"
-          FIXTURES_DIR="$FIXTURES_ROOT/ci_fixtures"
-          mkdir -p "$FIXTURES_DIR"
-          if [ -n "${INPUT_SEED:-}" ]; then
-            python3 scripts/generate_random_media.py \
-              --output-dir "$FIXTURES_DIR" \
-              --seed "$INPUT_SEED" \
-              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
-          else
-            python3 scripts/generate_random_media.py \
-              --output-dir "$FIXTURES_DIR" \
-              --summary-md "$RUNNER_TEMP/ci_fixtures_summary.md"
-          fi
-          cat "$RUNNER_TEMP/ci_fixtures_summary.md" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Run unit tests (including random media parser validation)
-        run: |
-          chmod +x gradlew
-          ./gradlew testDebugUnitTest \
-            -PciFixturesDir="$RUNNER_TEMP/ci_fixtures_assets/ci_fixtures" \
-            -PciFixturesRequired=true
-
-      - name: Build clean release APK & lock checksum
-        run: |
+          chmod +x gradlew scripts/verify_release_apk.sh
           ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/tested-release.apk"
-          RELEASE_APK_SHA256="$(sha256sum "$RUNNER_TEMP/tested-release.apk" | awk '{print $1}')"
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apks/tested-release.apk"
+          RELEASE_APK_SHA256="$(sha256sum "$RUNNER_TEMP/apks/tested-release.apk" | awk '{print $1}')"
+          echo "release_apk_sha256=${RELEASE_APK_SHA256}" >> "$GITHUB_OUTPUT"
           echo "RELEASE_APK_SHA256=${RELEASE_APK_SHA256}" >> "$GITHUB_ENV"
           echo "Locked release APK SHA-256: ${RELEASE_APK_SHA256}"
 
-      - name: Build release-signed E2E verification test APK
+      - name: Assemble release-signed E2E test APK
+        id: build_test
         run: |
           ./gradlew -PtestBuildType=release \
             -PciFixturesAssetsDir="$RUNNER_TEMP/ci_fixtures_assets" \
             assembleReleaseAndroidTest
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$RUNNER_TEMP/apks/app-release-androidTest.apk"
+
+      - name: Pre-flight verify APK cleanliness & signatures
+        id: preflight
+        run: |
+          bash scripts/verify_release_apk.sh \
+            --preflight-only \
+            --summary-md "$RUNNER_TEMP/preflight-summary.md" \
+            "$RUNNER_TEMP/apks/tested-release.apk" \
+            "$RUNNER_TEMP/apks/app-release-androidTest.apk"
+
+      - name: Upload built APKs
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks
+          path: ${{ runner.temp }}/apks
+          retention-days: 1
+
+      - name: Write build summary
+        if: always()
+        env:
+          OUTCOME_DL: ${{ steps.download_fixtures.outcome }}
+          OUTCOME_SIGNING: ${{ steps.signing.outcome }}
+          OUTCOME_BUILD_REL: ${{ steps.build_release.outcome }}
+          OUTCOME_BUILD_TEST: ${{ steps.build_test.outcome }}
+          OUTCOME_PREFLIGHT: ${{ steps.preflight.outcome }}
+          OUTCOME_UPLOAD: ${{ steps.upload.outcome }}
+        run: |
+          REL_SIZE="N/A"
+          TEST_SIZE="N/A"
+          if [ -f "$RUNNER_TEMP/apks/tested-release.apk" ]; then
+            REL_SIZE="$(du -h "$RUNNER_TEMP/apks/tested-release.apk" | awk '{print $1}')"
+          fi
+          if [ -f "$RUNNER_TEMP/apks/app-release-androidTest.apk" ]; then
+            TEST_SIZE="$(du -h "$RUNNER_TEMP/apks/app-release-androidTest.apk" | awk '{print $1}')"
+          fi
+          {
+            echo "### 3. Build Release & Test APKs"
+            echo ""
+            echo "- **Release APK Size:** \`${REL_SIZE}\` • **Test APK Size:** \`${TEST_SIZE}\`"
+            echo "- **Locked SHA-256:** \`${RELEASE_APK_SHA256:-N/A}\`"
+            echo ""
+            echo "| Sub-step | Outcome |"
+            echo "|---|---|"
+            echo "| Download fixtures | \`${OUTCOME_DL}\` |"
+            echo "| Configure release signing | \`${OUTCOME_SIGNING}\` |"
+            echo "| Assemble Release APK | \`${OUTCOME_BUILD_REL}\` |"
+            echo "| Assemble E2E Test APK | \`${OUTCOME_BUILD_TEST}\` |"
+            echo "| Pre-flight check | \`${OUTCOME_PREFLIGHT}\` |"
+            echo "| Upload APKs artifact | \`${OUTCOME_UPLOAD}\` |"
+            echo ""
+            if [ -f "$RUNNER_TEMP/preflight-summary.md" ]; then
+              cat "$RUNNER_TEMP/preflight-summary.md"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  verify-emulator:
+    name: 4. E2E Verification on Android Emulator
+    needs: [prepare-media, unit-tests, build-apks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built APKs
+        id: download_apks
+        uses: actions/download-artifact@v4
+        with:
+          name: release-apks
+          path: ${{ runner.temp }}/apks
+
+      - name: Download random media manifest
+        id: download_fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-random-fixtures
+          path: ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures
 
       - name: Enable KVM permissions
+        id: kvm
         run: |
+          chmod +x scripts/verify_release_apk.sh
           if [ -e /dev/kvm ]; then
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
             sudo udevadm control --reload-rules
@@ -139,6 +351,7 @@ jobs:
           fi
 
       - name: Verify generated release APK on Android Emulator
+        id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -150,31 +363,80 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 300
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/verify_release_apk.sh "$RUNNER_TEMP/tested-release.apk" "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk" "$RUNNER_TEMP/e2e-instrumentation.log"
+          script: bash scripts/verify_release_apk.sh --summary-md "$RUNNER_TEMP/e2e-summary.md" "$RUNNER_TEMP/apks/tested-release.apk" "$RUNNER_TEMP/apks/app-release-androidTest.apk" "$RUNNER_TEMP/e2e-instrumentation.log"
+
+      - name: Write E2E verification summary
+        if: always()
+        env:
+          OUTCOME_DL_APKS: ${{ steps.download_apks.outcome }}
+          OUTCOME_DL_FIXTURES: ${{ steps.download_fixtures.outcome }}
+          OUTCOME_KVM: ${{ steps.kvm.outcome }}
+          OUTCOME_EMU: ${{ steps.emulator.outcome }}
+        run: |
+          {
+            if [ -f "$RUNNER_TEMP/e2e-summary.md" ]; then
+              cat "$RUNNER_TEMP/e2e-summary.md"
+            else
+              echo "### 4. E2E Verification on Android Emulator"
+              echo ""
+              echo "❌ **Blocked before verification script completed** (failed during artifact download, KVM setup, or emulator boot)."
+              echo ""
+              echo "| Sub-step | Outcome |"
+              echo "|---|---|"
+              echo "| Download APKs | \`${OUTCOME_DL_APKS}\` |"
+              echo "| Download manifest | \`${OUTCOME_DL_FIXTURES}\` |"
+              echo "| Enable KVM permissions | \`${OUTCOME_KVM}\` |"
+              echo "| Android Emulator & E2E runner | \`${OUTCOME_EMU}\` |"
+              echo ""
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload verification logs & manifest
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-verification-report-${{ env.RELEASE_TAG }}
+          name: release-verification-report-${{ needs.prepare-media.outputs.release_tag }}
           retention-days: 14
           if-no-files-found: warn
           path: |
             ${{ runner.temp }}/ci_fixtures_assets/ci_fixtures/manifest.json
             ${{ runner.temp }}/e2e-instrumentation.log
+            ${{ runner.temp }}/e2e-summary.md
 
-      - name: Prepare Obtainium release assets
+  publish-release:
+    name: 5. Publish GitHub Release
+    needs: [prepare-media, unit-tests, build-apks, verify-emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ needs.prepare-media.outputs.version_name }}
+      RELEASE_TAG: ${{ needs.prepare-media.outputs.release_tag }}
+      RELEASE_APK_SHA256: ${{ needs.build-apks.outputs.release_apk_sha256 }}
+
+    steps:
+      - name: Download verified release APK
+        id: download_apk
+        uses: actions/download-artifact@v4
+        with:
+          name: release-apks
+          path: ${{ runner.temp }}/apks
+
+      - name: Verify locked SHA-256 & prepare Obtainium assets
+        id: prepare_assets
         run: |
-          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/tested-release.apk" | awk '{print $1}')"
+          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/apks/tested-release.apk" | awk '{print $1}')"
           if [ "$ACTUAL_SHA" != "$RELEASE_APK_SHA256" ]; then
             echo "ERROR: Verified APK checksum changed ($ACTUAL_SHA != $RELEASE_APK_SHA256)" >&2
             exit 1
           fi
           APK_NAME="EReader-v${VERSION_NAME}.apk"
-          cp "$RUNNER_TEMP/tested-release.apk" "${APK_NAME}"
+          cp "$RUNNER_TEMP/apks/tested-release.apk" "${APK_NAME}"
           sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
 
       - name: Publish GitHub Release
+        id: gh_release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
@@ -186,3 +448,92 @@ jobs:
           files: |
             EReader-v${{ env.VERSION_NAME }}.apk
             EReader-v${{ env.VERSION_NAME }}.apk.sha256
+
+      - name: Write publish summary
+        if: always()
+        env:
+          OUTCOME_DL: ${{ steps.download_apk.outcome }}
+          OUTCOME_ASSETS: ${{ steps.prepare_assets.outcome }}
+          OUTCOME_PUBLISH: ${{ steps.gh_release.outcome }}
+        run: |
+          {
+            echo "### 5. Publish GitHub Release"
+            echo ""
+            echo "- **Release Tag:** \`${RELEASE_TAG}\`"
+            echo "- **Asset:** \`EReader-v${VERSION_NAME}.apk\`"
+            echo "- **Verified SHA-256:** \`${RELEASE_APK_SHA256}\`"
+            echo ""
+            echo "| Sub-step | Outcome |"
+            echo "|---|---|"
+            echo "| Download verified APK | \`${OUTCOME_DL}\` |"
+            echo "| Verify SHA-256 & prepare assets | \`${OUTCOME_ASSETS}\` |"
+            echo "| Publish GitHub Release | \`${OUTCOME_PUBLISH}\` |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  pipeline-summary:
+    name: 6. Pipeline Summary
+    needs: [prepare-media, unit-tests, build-apks, verify-emulator, publish-release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Write consolidated pipeline dashboard
+        env:
+          RES_PREPARE: ${{ needs.prepare-media.result }}
+          RES_UNIT: ${{ needs.unit-tests.result }}
+          RES_BUILD: ${{ needs.build-apks.result }}
+          RES_EMU: ${{ needs.verify-emulator.result }}
+          RES_PUBLISH: ${{ needs.publish-release.result }}
+          VERSION_NAME: ${{ needs.prepare-media.outputs.version_name }}
+          RELEASE_TAG: ${{ needs.prepare-media.outputs.release_tag }}
+          SEED: ${{ needs.prepare-media.outputs.seed }}
+          RELEASE_APK_SHA256: ${{ needs.build-apks.outputs.release_apk_sha256 }}
+        run: |
+          python3 - <<'PYEOF' >> "$GITHUB_STEP_SUMMARY"
+          import os
+
+          stages = [
+              ("1. Prepare Version & Random Media", os.environ.get("RES_PREPARE", "skipped")),
+              ("2. Unit Tests & Media Parsers", os.environ.get("RES_UNIT", "skipped")),
+              ("3. Build Release & Test APKs", os.environ.get("RES_BUILD", "skipped")),
+              ("4. E2E Verification on Android Emulator", os.environ.get("RES_EMU", "skipped")),
+              ("5. Publish GitHub Release", os.environ.get("RES_PUBLISH", "skipped")),
+          ]
+
+          icons = {
+              "success": "✅ OK",
+              "failure": "❌ FALLITO",
+              "cancelled": "🚫 ANNULLATO",
+              "skipped": "⏭️ SALTATO",
+          }
+
+          failed = [name for name, res in stages if res == "failure"]
+          cancelled = [name for name, res in stages if res == "cancelled"]
+
+          release_tag = os.environ.get("RELEASE_TAG") or "N/A"
+          version_name = os.environ.get("VERSION_NAME") or "N/A"
+          seed = os.environ.get("SEED") or "N/A"
+          sha = os.environ.get("RELEASE_APK_SHA256") or "N/A"
+
+          print("## EReader Release Pipeline Dashboard\n")
+          if not failed and not cancelled and all(res == "success" for _, res in stages):
+              print(f"✅ **Release `{release_tag}` verificata e pubblicata con successo!**\n")
+          elif failed:
+              print(f"❌ **Pipeline bloccata a:** {', '.join(f'`{s}`' for s in failed)}\n")
+          elif cancelled:
+              print(f"🚫 **Pipeline annullata a:** {', '.join(f'`{s}`' for s in cancelled)}\n")
+          else:
+              print("⚠️ **Pipeline terminata senza pubblicazione completa.**\n")
+
+          print(f"- **Version:** `{version_name}` • **Tag:** `{release_tag}`")
+          print(f"- **Random Seed:** `{seed}`")
+          print(f"- **Release APK SHA-256:** `{sha}`\n")
+
+          print("| Stage | Stato |")
+          print("|---|---|")
+          for name, res in stages:
+              print(f"| {name} | {icons.get(res, res)} |")
+          print("")
+          PYEOF
