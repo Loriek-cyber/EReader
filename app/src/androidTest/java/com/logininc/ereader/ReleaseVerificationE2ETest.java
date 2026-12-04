@@ -264,9 +264,9 @@ public class ReleaseVerificationE2ETest {
                 scenario.onActivity(a -> ok.set(
                         eb.get("title").getAsString().equals(getText(a, R.id.tvEbookSummaryTitle))
                                 && eb.get("author").getAsString().equals(getText(a, R.id.tvEbookSummaryMeta))
-                                && getText(a, R.id.tabEbookChapters).contains(String.valueOf(eb.get("totalNodes").getAsInt()))
-                                && getText(a, R.id.tabEbookBookmarks).contains("1")
-                                && getText(a, R.id.tabEbookNotes).contains("1")
+                                && getText(a, R.id.btnIndexTabChapters).contains(String.valueOf(eb.get("totalNodes").getAsInt()))
+                                && getText(a, R.id.btnIndexTabBookmarks).contains("1")
+                                && getText(a, R.id.btnIndexTabNotes).contains("1")
                 ));
                 return ok.get();
             });
@@ -289,7 +289,7 @@ public class ReleaseVerificationE2ETest {
 
             // Search for last leaf chapter
             String lastLeafTitle = leafManifests.get(leafManifests.size() - 1).get("title").getAsString();
-            scenario.onActivity(a -> ((EditText) a.findViewById(R.id.etEbookChapterSearch)).setText(lastLeafTitle));
+            scenario.onActivity(a -> ((EditText) a.findViewById(R.id.etIndexSearch)).setText(lastLeafTitle));
             waitUntil(UI_TIMEOUT_MS, "Ebook chapter search finds last leaf", () -> {
                 AtomicBoolean ok = new AtomicBoolean(false);
                 scenario.onActivity(a -> {
@@ -298,10 +298,10 @@ public class ReleaseVerificationE2ETest {
                 });
                 return ok.get();
             });
-            scenario.onActivity(a -> ((EditText) a.findViewById(R.id.etEbookChapterSearch)).setText(""));
+            scenario.onActivity(a -> ((EditText) a.findViewById(R.id.etIndexSearch)).setText(""));
 
             // Bookmarks tab & Notes tab
-            scenario.onActivity(a -> a.findViewById(R.id.tabEbookBookmarks).performClick());
+            scenario.onActivity(a -> a.findViewById(R.id.btnIndexTabBookmarks).performClick());
             waitUntil(UI_TIMEOUT_MS, "Ebook bookmarks tab displays saved bookmark", () -> {
                 AtomicBoolean ok = new AtomicBoolean(false);
                 scenario.onActivity(a -> ok.set(
@@ -310,7 +310,7 @@ public class ReleaseVerificationE2ETest {
                 return ok.get();
             });
 
-            scenario.onActivity(a -> a.findViewById(R.id.tabEbookNotes).performClick());
+            scenario.onActivity(a -> a.findViewById(R.id.btnIndexTabNotes).performClick());
             waitUntil(UI_TIMEOUT_MS, "Ebook notes tab displays saved note", () -> {
                 AtomicBoolean ok = new AtomicBoolean(false);
                 scenario.onActivity(a -> ok.set(
@@ -605,9 +605,9 @@ public class ReleaseVerificationE2ETest {
                     ok.set(ab.get("title").getAsString().equals(getText(a, R.id.tvAudioChaptersTitle))
                             && meta.contains(ab.get("author").getAsString())
                             && meta.contains(ab.get("narrator").getAsString())
-                            && getText(a, R.id.chipAudioChapters).contains(String.valueOf(ab.get("totalNodes").getAsInt()))
-                            && getText(a, R.id.chipAudioBookmarks).contains("1")
-                            && getText(a, R.id.chipAudioNotes).contains("1"));
+                            && getText(a, R.id.btnIndexTabChapters).contains(String.valueOf(ab.get("totalNodes").getAsInt()))
+                            && getText(a, R.id.btnIndexTabBookmarks).contains("1")
+                            && getText(a, R.id.btnIndexTabNotes).contains("1"));
                 });
                 return ok.get();
             });
@@ -627,7 +627,7 @@ public class ReleaseVerificationE2ETest {
                 return ok.get();
             });
 
-            scenario.onActivity(a -> a.findViewById(R.id.chipAudioBookmarks).performClick());
+            scenario.onActivity(a -> a.findViewById(R.id.btnIndexTabBookmarks).performClick());
             waitUntil(UI_TIMEOUT_MS, "Audio bookmarks tab displays saved bookmark", () -> {
                 AtomicBoolean ok = new AtomicBoolean(false);
                 scenario.onActivity(a -> ok.set(
@@ -636,7 +636,7 @@ public class ReleaseVerificationE2ETest {
                 return ok.get();
             });
 
-            scenario.onActivity(a -> a.findViewById(R.id.chipAudioNotes).performClick());
+            scenario.onActivity(a -> a.findViewById(R.id.btnIndexTabNotes).performClick());
             waitUntil(UI_TIMEOUT_MS, "Audio notes tab displays saved note", () -> {
                 AtomicBoolean ok = new AtomicBoolean(false);
                 scenario.onActivity(a -> ok.set(
