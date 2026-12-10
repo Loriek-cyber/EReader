@@ -20,6 +20,9 @@ android {
             ?: "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     testBuildType = providers.gradleProperty("testBuildType").orElse("debug").get()
@@ -112,4 +115,6 @@ dependencies {
         exclude(group = "net.sf.kxml", module = "kxml2")
     }
     implementation("org.jsoup:jsoup:1.18.3")
+    implementation("com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime:${libs.versions.sherpaOnnx.get()}@aar")
+    implementation(libs.commons.compress)
 }

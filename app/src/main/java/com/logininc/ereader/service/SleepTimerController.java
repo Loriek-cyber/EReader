@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 
 import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.screen.SleepVerifyActivity;
+import com.logininc.ereader.tts.TtsPlaybackManager;
 
 import java.util.Calendar;
 
@@ -31,6 +32,7 @@ public class SleepTimerController {
     private long manualOverrideIntervalMs = -1L;
     private long scheduledDeadlineElapsedMs = 0L;
     private boolean timerScheduled = false;
+    private boolean pausedTtsByTimer = false;
 
     private final Runnable timerExpiredRunnable = new Runnable() {
         @Override
@@ -44,10 +46,19 @@ public class SleepTimerController {
                 return;
             }
             PlaybackSessionManager session = PlaybackSessionManager.getInstance();
-            if (session.getActiveTitle() == null || !session.isPlaying()) {
+            TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+            boolean audioPlaying = session.getActiveTitle() != null && session.isPlaying();
+            boolean ttsPlaying = tts.isPlaying();
+            if (!audioPlaying && !ttsPlaying) {
                 return;
             }
-            session.pause(appContext);
+            if (audioPlaying) {
+                session.pause(appContext);
+            }
+            if (ttsPlaying) {
+                pausedTtsByTimer = true;
+                tts.pause();
+            }
             Intent intent = new Intent(appContext, SleepVerifyActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             appContext.startActivity(intent);
@@ -148,12 +159,19 @@ public class SleepTimerController {
 
     public void onUserVerifiedWake(@NonNull Context context) {
         appContext = context.getApplicationContext();
-        PlaybackSessionManager.getInstance().resume(appContext);
+        if (pausedTtsByTimer) {
+            pausedTtsByTimer = false;
+            TtsPlaybackManager.getInstance().resume(appContext);
+        } else {
+            PlaybackSessionManager.getInstance().resume(appContext);
+        }
     }
 
     public void onVerificationStopped(@NonNull Context context) {
         appContext = context.getApplicationContext();
+        pausedTtsByTimer = false;
         PlaybackSessionManager.getInstance().pause(appContext);
+        TtsPlaybackManager.getInstance().pause();
     }
 
     private void schedule(long delayMs) {
