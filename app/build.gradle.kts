@@ -41,9 +41,9 @@ android {
                 keyPassword = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD")?.toString()
             } else if (repoKeystore.exists()) {
                 storeFile = repoKeystore
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "ereaderandroid"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "ereader"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "ereaderandroid"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "ereaderandroid"
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "ereader"
+                keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "ereaderandroid"
             } else {
                 // Fallback to debug keystore so release builds without custom keystore produce an installable APK
                 val debugConfig = getByName("debug")

@@ -107,6 +107,7 @@ jobs:
             export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           else
             echo "Using repository release keystore (keystore/ereader-release.jks)."
+            unset KEYSTORE_FILE KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
           fi
 
           ./gradlew assembleRelease
@@ -153,7 +154,10 @@ jobs:
             echo "- **Release APK SHA-256:** \`${RELEASE_APK_SHA256:-N/A}\`"
             echo ""
             for f in "$RUNNER_TEMP/media-summary.md" "$RUNNER_TEMP/unit-summary.md" "$RUNNER_TEMP/preflight-summary.md" "$RUNNER_TEMP/play-protect-summary.md"; do
-              [ -f "$f" ] && cat "$f" && echo ""
+              if [ -f "$f" ]; then
+                cat "$f"
+                echo ""
+              fi
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
