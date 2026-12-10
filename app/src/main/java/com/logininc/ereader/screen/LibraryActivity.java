@@ -332,7 +332,6 @@ public class LibraryActivity extends AppCompatActivity {
         ImageView ivCover = card.findViewById(R.id.ivBookCover);
         TextView tvTitle = card.findViewById(R.id.tvBookTitle);
         TextView tvAuthor = card.findViewById(R.id.tvBookAuthor);
-        TextView tvStatusLabel = card.findViewById(R.id.tvBookStatusLabel);
         TextView tvStatusValue = card.findViewById(R.id.tvBookStatusValue);
         LinearProgressIndicator progressBar = card.findViewById(R.id.progressBook);
         MaterialButton btnAction = card.findViewById(R.id.btnBookAction);
@@ -342,7 +341,6 @@ public class LibraryActivity extends AppCompatActivity {
         tvAuthor.setText(book.getAuthor());
         tvAuthor.setVisibility(book.getAuthor().isEmpty() ? View.GONE : View.VISIBLE);
 
-        tvStatusLabel.setText(R.string.label_status);
         progressBar.setProgress(book.getProgressPercent());
 
         if (Title.STATUS_COMPLETED.equals(book.getStatus())) {

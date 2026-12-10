@@ -124,13 +124,6 @@
                         android:layout_marginStart="@dimen/space_xs"
                         android:layout_weight="1"
                         android:text="@string/audiobooks_now_playing" />
-
-                    <TextView
-                        style="@style/TextAppearance.EReader.Caption"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/audiobooks_current_device"
-                        android:textColor="?attr/ereaderTextMuted" />
                 </LinearLayout>
 
                 <com.google.android.material.card.MaterialCardView
@@ -194,16 +187,6 @@
                                         android:padding="5dp"
                                         android:src="@drawable/ic_headphones"
                                         app:tint="?attr/colorPrimary" />
-
-                                    <TextView
-                                        style="@style/TextAppearance.EReader.LabelBadge"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_gravity="bottom|start"
-                                        android:layout_margin="6dp"
-                                        android:text="@string/audiobooks_badge_audio_edition"
-                                        android:textColor="?attr/ereaderTextAccent"
-                                        android:textSize="9sp" />
                                 </FrameLayout>
 
                                 <LinearLayout

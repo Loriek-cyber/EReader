@@ -93,13 +93,6 @@
                                     android:src="@drawable/ic_edit"
                                     app:tint="?attr/ereaderTextMuted" />
                             </LinearLayout>
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodySm"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/settings_account_local_subtitle" />
                         </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
@@ -112,13 +105,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_xl"
                 android:text="@string/settings_storage_title" />
-
-            <TextView
-                style="@style/TextAppearance.EReader.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/settings_storage_desc" />
 
             <!-- Cartella eBook -->
             <com.google.android.material.card.MaterialCardView
@@ -389,55 +375,17 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_rounded_container"
-                        android:orientation="horizontal"
-                        android:padding="@dimen/space_md">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginTop="2dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_info"
-                            app:tint="?attr/colorPrimary" />
-
-                        <TextView
-                            style="@style/TextAppearance.EReader.Caption"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_sm"
-                            android:layout_weight="1"
-                            android:text="@string/settings_sleep_banner" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_base"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_sleep_enable"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_sleep_enable_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_sleep_enable"
+                            android:textStyle="bold" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchSleepTimer"
@@ -495,32 +443,16 @@
                     </LinearLayout>
 
                     <!-- Intervallo di controllo -->
-                    <LinearLayout
+                    <TextView
+                        style="@style/TextAppearance.EReader.BodySm"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_base"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            style="@style/TextAppearance.EReader.BodySm"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="@dimen/space_sm"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="@string/settings_sleep_interval"
-                            android:textColor="?attr/ereaderTextPrimary"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            style="@style/TextAppearance.EReader.LabelMd"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/settings_sleep_auto_pause"
-                            android:textColor="?attr/ereaderTextAccent" />
-                    </LinearLayout>
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/settings_sleep_interval"
+                        android:textColor="?attr/ereaderTextPrimary"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -593,71 +525,6 @@
                             app:cornerRadius="@dimen/radius_sm"
                             app:strokeWidth="0dp" />
                     </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_base"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:background="@drawable/bg_circle_surface"
-                            android:contentDescription="@null"
-                            android:padding="4dp"
-                            android:src="@drawable/ic_phone"
-                            app:tint="?attr/colorPrimary" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_sm"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodySm"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_sleep_verify_title"
-                                android:textColor="?attr/ereaderTextPrimary"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/settings_sleep_verify_desc" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_sm"
-                        android:background="@drawable/bg_rounded_container"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="@dimen/space_sm">
-
-                        <ImageView
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_clock"
-                            app:tint="?attr/ereaderTextMuted" />
-
-                        <TextView
-                            style="@style/TextAppearance.EReader.Caption"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_sm"
-                            android:layout_weight="1"
-                            android:text="@string/settings_sleep_timeout_note"
-                            android:textColor="?attr/ereaderTextMuted" />
-                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -702,26 +569,13 @@
                             android:src="@drawable/ic_brightness"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_theme_title" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_theme_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_theme_title" />
 
                         <TextView
                             android:id="@+id/tvCurrentTheme"
@@ -762,26 +616,13 @@
                                 android:layout_height="32dp"
                                 android:background="@drawable/bg_circle_primary" />
 
-                            <LinearLayout
+                            <TextView
+                                style="@style/TextAppearance.EReader.BodyMd"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginHorizontal="@dimen/space_sm"
                                 android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    style="@style/TextAppearance.EReader.BodyMd"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_accent_title" />
-
-                                <TextView
-                                    style="@style/TextAppearance.EReader.Caption"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_accent_desc"
-                                    android:textColor="?attr/ereaderTextMuted" />
-                            </LinearLayout>
+                                android:text="@string/settings_accent_title" />
 
                             <TextView
                                 android:id="@+id/tvCurrentAccent"
@@ -830,26 +671,13 @@
                             android:src="@drawable/ic_info"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_language_title" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_language_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_language_title" />
 
                         <TextView
                             android:id="@+id/tvCurrentLanguage"
@@ -888,26 +716,13 @@
                             android:src="@drawable/ic_play"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_default_speed" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_default_speed_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_default_speed" />
 
                         <TextView
                             android:id="@+id/btnDefaultSpeed"
@@ -950,26 +765,13 @@
                             android:src="@drawable/ic_replay_15"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_resume_rewind" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_resume_rewind_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_audio_resume_rewind" />
 
                         <TextView
                             android:id="@+id/btnAudioResumeRewind"
@@ -1012,26 +814,13 @@
                             android:src="@drawable/ic_skip_next"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_auto_advance" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_auto_advance_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_audio_auto_advance" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchAudioAutoAdvance"
@@ -1063,26 +852,13 @@
                             android:src="@drawable/ic_search"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_metadata_source" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_audio_metadata_source_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_audio_metadata_source" />
 
                         <TextView
                             android:id="@+id/btnAudioMetadataSource"
@@ -1125,26 +901,13 @@
                             android:src="@drawable/ic_skip_next"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_bt_skip_mode" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_bt_skip_mode_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_bt_skip_mode" />
 
                         <TextView
                             android:id="@+id/btnBluetoothSkipMode"
@@ -1187,26 +950,13 @@
                             android:src="@drawable/ic_headphones"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_bt_auto_resume" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_bt_auto_resume_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_bt_auto_resume" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchBluetoothAutoResume"
@@ -1238,26 +988,13 @@
                             android:src="@drawable/ic_bookmark"
                             app:tint="?attr/ereaderTextAccent" />
 
-                        <LinearLayout
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="@dimen/space_sm"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_auto_bookmark" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_auto_bookmark_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
-                        </LinearLayout>
+                            android:text="@string/settings_auto_bookmark" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchAutoBookmark"

@@ -7,42 +7,10 @@
     android:fitsSystemWindows="true"
     android:padding="@dimen/space_xl">
 
-    <LinearLayout
-        android:id="@+id/layoutSleepBadge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_chip_default"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="@dimen/space_md"
-        android:paddingVertical="6dp"
-        app:layout_constraintBottom_toTopOf="@id/ivSleepMoon"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_chainStyle="packed">
-
-        <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_moon"
-            app:tint="?attr/colorPrimary" />
-
-        <TextView
-            style="@style/TextAppearance.EReader.LabelBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/space_xs"
-            android:text="@string/sleep_verify_badge"
-            android:textColor="?attr/ereaderTextAccent" />
-    </LinearLayout>
-
     <ImageView
         android:id="@+id/ivSleepMoon"
         android:layout_width="96dp"
         android:layout_height="96dp"
-        android:layout_marginTop="@dimen/space_xl"
         android:background="@drawable/bg_circle_surface"
         android:contentDescription="@null"
         android:padding="24dp"
@@ -50,7 +18,8 @@
         app:layout_constraintBottom_toTopOf="@id/tvSleepTitle"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/layoutSleepBadge"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_chainStyle="packed"
         app:tint="?attr/colorPrimary" />
 
     <TextView

@@ -125,7 +125,6 @@ public class EbookReaderActivity extends AppCompatActivity {
     }
 
     private TextView tvChapterPill;
-    private TextView tvChapterLabel;
     private TextView tvChapterTitle;
     private TextView tvProseBody;
     private LinearLayout layoutRichChapterContainer;
@@ -280,7 +279,6 @@ public class EbookReaderActivity extends AppCompatActivity {
         btnJumpToReadingMarker = findViewById(R.id.btnJumpToReadingMarker);
 
         tvChapterPill = findViewById(R.id.tvReaderChapterPill);
-        tvChapterLabel = findViewById(R.id.tvReaderChapterLabel);
         tvChapterTitle = findViewById(R.id.tvReaderChapterTitle);
         tvProseBody = findViewById(R.id.tvReaderProseBody);
         layoutRichChapterContainer = findViewById(R.id.layoutRichChapterContainer);
@@ -722,7 +720,6 @@ public class EbookReaderActivity extends AppCompatActivity {
                 : getString(R.string.format_chapter_n, currentChapterIndex);
 
         tvChapterPill.setText(book.getTitle() + " • " + getString(R.string.chapter_active_badge_fmt, currentChapterIndex));
-        tvChapterLabel.setText(getString(R.string.reader_chapter_label, currentChapterIndex));
         tvChapterTitle.setText(chTitle);
 
         boolean hasPrevLeaf = ChapterTreeHelper.findPreviousLeafIndex(chapterTreeRoots, currentChapterIndex) > 0;

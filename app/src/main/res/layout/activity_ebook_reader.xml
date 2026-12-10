@@ -47,35 +47,6 @@
                     android:orientation="vertical"
                     android:paddingBottom="@dimen/space_lg">
 
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:visibility="invisible"
-                        >
-
-                        <View
-                            android:layout_width="24dp"
-                            android:layout_height="1dp"
-                            android:background="?attr/colorPrimaryContainer" />
-
-                        <TextView
-                            android:id="@+id/tvReaderChapterLabel"
-                            style="@style/TextAppearance.EReader.LabelBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="@dimen/space_sm"
-                            android:letterSpacing="0.22"
-
-                            android:textColor="?attr/ereaderTextAccent" />
-
-                        <View
-                            android:layout_width="24dp"
-                            android:layout_height="1dp"
-                            android:background="?attr/colorPrimaryContainer" />
-                    </LinearLayout>
-
                     <TextView
                         android:id="@+id/tvReaderChapterTitle"
                         style="@style/TextAppearance.EReader.HeadlineLg"

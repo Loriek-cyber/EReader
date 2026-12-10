@@ -56,30 +56,18 @@
             tools:text="F. Scott Fitzgerald" />
 
         <TextView
-            android:id="@+id/tvBookStatusLabel"
+            android:id="@+id/tvBookStatusValue"
             style="@style/TextAppearance.EReader.LabelMd"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_sm"
-            android:layout_marginEnd="@dimen/space_xs"
-            android:ellipsize="end"
-            android:maxLines="1"
-            app:layout_constraintEnd_toStartOf="@id/tvBookStatusValue"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvBookAuthor"
-            tools:text="Stato" />
-
-        <TextView
-            android:id="@+id/tvBookStatusValue"
-            style="@style/TextAppearance.EReader.LabelMd"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/colorPrimary"
             android:textStyle="bold"
-            app:layout_constraintBaseline_toBaselineOf="@id/tvBookStatusLabel"
             app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvBookAuthor"
             tools:text="Completato" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -90,7 +78,7 @@
             android:layout_marginTop="@dimen/space_xs"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvBookStatusLabel"
+            app:layout_constraintTop_toBottomOf="@id/tvBookStatusValue"
             app:trackThickness="@dimen/progress_track_height_sm"
             tools:progress="100" />
 
