@@ -20,12 +20,54 @@
     <color name="surface_container_highest">#FF343341</color>
     <color name="surface_bright">#FF383845</color>
 
-    <!-- OLED Pure Black Palette -->
-    <color name="oled_black">#FF000000</color>
-    <color name="oled_nav_translucent">#D9000000</color>
-    <color name="oled_card">#FF0D0D12</color>
-    <color name="oled_container">#FF14141D</color>
-    <color name="oled_floating_glass">#EB0F0F16</color>
+    <!-- Accent Palettes (Secondary / Button Colors) -->
+    <!-- Purple (Default) -->
+    <color name="accent_purple_primary">#FFC6BFFF</color>
+    <color name="accent_purple_container">#FF6C5CE7</color>
+    <color name="accent_purple_secondary">#FFA29BFE</color>
+    <color name="accent_purple_secondary_container">#99413996</color>
+    <color name="accent_purple_text_dark">#FFC8C0EA</color>
+    <color name="accent_purple_text_light">#FF4B3EC4</color>
+
+    <!-- Ocean Blue -->
+    <color name="accent_blue_primary">#FF93C5FD</color>
+    <color name="accent_blue_container">#FF2563EB</color>
+    <color name="accent_blue_secondary">#FF60A5FA</color>
+    <color name="accent_blue_secondary_container">#991E3A8A</color>
+    <color name="accent_blue_text_dark">#FFBFDBFE</color>
+    <color name="accent_blue_text_light">#FF1D4ED8</color>
+
+    <!-- Emerald Green -->
+    <color name="accent_emerald_primary">#FF6EE7B7</color>
+    <color name="accent_emerald_container">#FF059669</color>
+    <color name="accent_emerald_secondary">#FF34D399</color>
+    <color name="accent_emerald_secondary_container">#99065F46</color>
+    <color name="accent_emerald_text_dark">#FFA7F3D0</color>
+    <color name="accent_emerald_text_light">#FF047857</color>
+
+    <!-- Warm Amber -->
+    <color name="accent_amber_primary">#FFFCD34D</color>
+    <color name="accent_amber_container">#FFD97706</color>
+    <color name="accent_amber_secondary">#FFFBBF24</color>
+    <color name="accent_amber_secondary_container">#9978350F</color>
+    <color name="accent_amber_text_dark">#FFFDE68A</color>
+    <color name="accent_amber_text_light">#FFB45309</color>
+
+    <!-- Coral Red -->
+    <color name="accent_coral_primary">#FFFDA4AF</color>
+    <color name="accent_coral_container">#FFE11D48</color>
+    <color name="accent_coral_secondary">#FFFB7185</color>
+    <color name="accent_coral_secondary_container">#99881337</color>
+    <color name="accent_coral_text_dark">#FFFECDD3</color>
+    <color name="accent_coral_text_light">#FFBE123C</color>
+
+    <!-- Teal Cyan -->
+    <color name="accent_teal_primary">#FF67E8F9</color>
+    <color name="accent_teal_container">#FF0891B2</color>
+    <color name="accent_teal_secondary">#FF22D3EE</color>
+    <color name="accent_teal_secondary_container">#99164E63</color>
+    <color name="accent_teal_text_dark">#FFA5F3FC</color>
+    <color name="accent_teal_text_light">#FF0E7490</color>
 
     <!-- Light Paper Palette -->
     <color name="light_canvas">#FFF7F6F2</color>

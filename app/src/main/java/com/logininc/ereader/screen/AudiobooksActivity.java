@@ -96,7 +96,7 @@ public class AudiobooksActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
         settingsDao = new SettingsDao(this);
-        appliedThemeMode = settingsDao.getThemeMode();
+        appliedThemeMode = ThemeHelper.getCurrentThemeSignature(this);
         appliedLanguageTag = settingsDao.getLanguageTag();
         ThemeHelper.applyTheme(this, false);
         super.onCreate(savedInstanceState);
@@ -120,7 +120,7 @@ public class AudiobooksActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!settingsDao.getThemeMode().equals(appliedThemeMode)
+        if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)
                 || !settingsDao.getLanguageTag().equals(appliedLanguageTag)) {
             recreate();
             return;

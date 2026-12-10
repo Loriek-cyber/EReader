@@ -94,7 +94,6 @@
     <string name="reader_font_size_fmt">%1$dsp</string>
     <string name="reader_font_serif">Serif</string>
     <string name="reader_font_sans">Sans</string>
-    <string name="reader_theme_oled">OLED Dark</string>
     <string name="reader_complete_chapter">Finish chapter</string>
     <string name="reader_next_chapter_cta">Next chapter</string>
     <string name="reader_complete_book">Finish book</string>
@@ -183,12 +182,17 @@
     <string name="settings_sleep_end_picker">Night window end time</string>
 
     <string name="settings_prefs_title">Reader, Themes &amp; Language</string>
-    <string name="settings_oled_title">Pure Dark Theme (OLED)</string>
-    <string name="settings_oled_desc">True black #000000 to save battery</string>
+    <string name="settings_accent_title">Secondary Color</string>
+    <string name="settings_accent_desc">Color of buttons, badges, and controls</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_blue">Ocean Blue</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_teal">Teal</string>
     <string name="settings_theme_title">App Theme</string>
     <string name="settings_theme_desc">Choose your visual color palette</string>
     <string name="theme_dark">Dark Elegance</string>
-    <string name="theme_oled">OLED Black</string>
     <string name="theme_light">Light Paper</string>
     <string name="theme_sepia">Warm Sepia</string>
     <string name="settings_language_title">Language</string>

@@ -71,25 +71,6 @@
         <item name="android:navigationBarColor">@color/canvas_base</item>
     </style>
 
-    <!-- Pure OLED Black Theme -->
-    <style name="Theme.EReader.Oled" parent="Theme.EReader">
-        <item name="colorSurface">@color/oled_black</item>
-        <item name="ereaderCanvasBg">@color/oled_black</item>
-        <item name="ereaderSurfaceBg">@color/oled_black</item>
-        <item name="ereaderNavBg">@color/oled_black</item>
-        <item name="ereaderNavTranslucentBg">@color/oled_nav_translucent</item>
-        <item name="ereaderCardBg">@color/oled_card</item>
-        <item name="ereaderCardElevatedBg">@color/oled_container</item>
-        <item name="ereaderContainerLowBg">@color/oled_card</item>
-        <item name="ereaderContainerBg">@color/oled_container</item>
-        <item name="ereaderFloatingGlassBg">@color/oled_floating_glass</item>
-        <item name="ereaderChipBg">@color/oled_container</item>
-        <item name="android:colorBackground">@color/oled_black</item>
-        <item name="android:windowBackground">@color/oled_black</item>
-        <item name="android:statusBarColor">@color/oled_black</item>
-        <item name="android:navigationBarColor">@color/oled_black</item>
-    </style>
-
     <!-- Daylight Light Theme -->
     <style name="Theme.EReader.Light" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/light_primary</item>
@@ -166,5 +147,115 @@
         <item name="android:navigationBarColor">@color/sepia_nav</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+    </style>
+
+    <!-- Secondary / Button Accent Color Overlays (Dark Theme) -->
+    <style name="ThemeOverlay.EReader.Accent.Purple" parent="">
+        <item name="colorPrimary">@color/accent_purple_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_purple_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_purple_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_purple_text_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Blue" parent="">
+        <item name="colorPrimary">@color/accent_blue_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_blue_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_blue_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_blue_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_blue_text_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Emerald" parent="">
+        <item name="colorPrimary">@color/accent_emerald_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_emerald_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_emerald_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_emerald_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_emerald_text_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Amber" parent="">
+        <item name="colorPrimary">@color/accent_amber_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_amber_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_amber_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_amber_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_amber_text_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Coral" parent="">
+        <item name="colorPrimary">@color/accent_coral_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_coral_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_coral_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_coral_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_coral_text_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Teal" parent="">
+        <item name="colorPrimary">@color/accent_teal_primary</item>
+        <item name="colorPrimaryContainer">@color/accent_teal_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_teal_secondary</item>
+        <item name="colorSecondaryContainer">@color/accent_teal_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_teal_text_dark</item>
+    </style>
+
+    <!-- Secondary / Button Accent Color Overlays (Light & Sepia Themes) -->
+    <style name="ThemeOverlay.EReader.Accent.Purple.Light" parent="">
+        <item name="colorPrimary">@color/accent_purple_container</item>
+        <item name="colorPrimaryContainer">@color/accent_purple_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_purple_container</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_purple_text_light</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Blue.Light" parent="">
+        <item name="colorPrimary">@color/accent_blue_container</item>
+        <item name="colorPrimaryContainer">@color/accent_blue_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_blue_container</item>
+        <item name="colorSecondaryContainer">@color/accent_blue_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_blue_text_light</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Emerald.Light" parent="">
+        <item name="colorPrimary">@color/accent_emerald_container</item>
+        <item name="colorPrimaryContainer">@color/accent_emerald_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_emerald_container</item>
+        <item name="colorSecondaryContainer">@color/accent_emerald_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_emerald_text_light</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Amber.Light" parent="">
+        <item name="colorPrimary">@color/accent_amber_container</item>
+        <item name="colorPrimaryContainer">@color/accent_amber_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_amber_container</item>
+        <item name="colorSecondaryContainer">@color/accent_amber_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_amber_text_light</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Coral.Light" parent="">
+        <item name="colorPrimary">@color/accent_coral_container</item>
+        <item name="colorPrimaryContainer">@color/accent_coral_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_coral_container</item>
+        <item name="colorSecondaryContainer">@color/accent_coral_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_coral_text_light</item>
+    </style>
+
+    <style name="ThemeOverlay.EReader.Accent.Teal.Light" parent="">
+        <item name="colorPrimary">@color/accent_teal_container</item>
+        <item name="colorPrimaryContainer">@color/accent_teal_container</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
+        <item name="colorSecondary">@color/accent_teal_container</item>
+        <item name="colorSecondaryContainer">@color/accent_teal_secondary_container</item>
+        <item name="ereaderTextAccent">@color/accent_teal_text_light</item>
     </style>
 </resources>

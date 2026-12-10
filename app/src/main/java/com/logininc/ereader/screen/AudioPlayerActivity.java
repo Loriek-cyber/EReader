@@ -112,7 +112,7 @@ public class AudioPlayerActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
         settingsDao = new SettingsDao(this);
-        appliedThemeMode = settingsDao.getThemeMode();
+        appliedThemeMode = ThemeHelper.getCurrentThemeSignature(this);
         ThemeHelper.applyTheme(this, false);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_audio_player);
@@ -360,7 +360,7 @@ public class AudioPlayerActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!settingsDao.getThemeMode().equals(appliedThemeMode)) {
+        if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)) {
             recreate();
             return;
         }

@@ -144,7 +144,6 @@ public class EbookReaderActivity extends AppCompatActivity {
     private TextView tvFontSizeLabel;
     private MaterialButton btnFontSerif;
     private MaterialButton btnFontSans;
-    private MaterialButton btnThemeOled;
     private MaterialButton btnGuideOff;
     private MaterialButton btnGuideScroll;
     private MaterialButton btnGuidePinned;
@@ -157,7 +156,7 @@ public class EbookReaderActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
         settingsDao = new SettingsDao(this);
-        appliedThemeMode = settingsDao.getThemeMode();
+        appliedThemeMode = ThemeHelper.getCurrentThemeSignature(this);
         ThemeHelper.applyTheme(this, true);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_ebook_reader);
@@ -219,7 +218,7 @@ public class EbookReaderActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!settingsDao.getThemeMode().equals(appliedThemeMode)) {
+        if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)) {
             recreate();
         }
     }
@@ -298,7 +297,6 @@ public class EbookReaderActivity extends AppCompatActivity {
         tvFontSizeLabel = findViewById(R.id.tvFontSizeLabel);
         btnFontSerif = findViewById(R.id.btnFontSerif);
         btnFontSans = findViewById(R.id.btnFontSans);
-        btnThemeOled = findViewById(R.id.btnThemeOled);
         btnGuideOff = findViewById(R.id.btnGuideOff);
         btnGuideScroll = findViewById(R.id.btnGuideScroll);
         btnGuidePinned = findViewById(R.id.btnGuidePinned);
@@ -470,15 +468,6 @@ public class EbookReaderActivity extends AppCompatActivity {
             settingsDao.setReaderFontFamily("sans-serif");
             applyTypographyFromSettings();
             restoreProsePositionAfterLayout(true);
-        });
-        btnThemeOled.setOnClickListener(v -> {
-            String next = SettingsDao.THEME_OLED.equals(settingsDao.getThemeMode())
-                    ? SettingsDao.THEME_DARK
-                    : SettingsDao.THEME_OLED;
-            settingsDao.setThemeMode(next);
-            saveCurrentReadingPosition();
-            getIntent().putExtra(NavigationFlowHelper.EXTRA_CHAPTER_INDEX, currentChapterIndex);
-            recreate();
         });
         findViewById(R.id.btnActionTheme).setOnClickListener(v -> {
             ThemeHelper.cycleNextTheme(this);
@@ -1575,7 +1564,6 @@ public class EbookReaderActivity extends AppCompatActivity {
         boolean isSerif = !"sans-serif".equals(family);
         btnFontSerif.setAlpha(isSerif ? 1f : 0.65f);
         btnFontSans.setAlpha(isSerif ? 0.65f : 1f);
-        btnThemeOled.setAlpha(SettingsDao.THEME_OLED.equals(settingsDao.getThemeMode()) ? 1f : 0.65f);
     }
 
     private void showSaveBookmarkNoteDialog() {

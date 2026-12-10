@@ -4,6 +4,7 @@ import android.app.TimePickerDialog;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.format.Formatter;
+import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -18,6 +19,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -43,9 +45,16 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     private static final int[] RESUME_REWIND_OPTIONS_SEC = {0, 5, 10, 15, 30};
     private static final String[] THEME_CODES = {
             SettingsDao.THEME_DARK,
-            SettingsDao.THEME_OLED,
             SettingsDao.THEME_LIGHT,
             SettingsDao.THEME_SEPIA
+    };
+    private static final String[] ACCENT_CODES = {
+            SettingsDao.ACCENT_PURPLE,
+            SettingsDao.ACCENT_BLUE,
+            SettingsDao.ACCENT_EMERALD,
+            SettingsDao.ACCENT_AMBER,
+            SettingsDao.ACCENT_CORAL,
+            SettingsDao.ACCENT_TEAL
     };
     private static final String[] LANGUAGE_TAGS = {"", "it", "en"};
 
@@ -71,7 +80,8 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     private MaterialButton btnInterval60;
 
     private TextView tvCurrentTheme;
-    private MaterialSwitch switchOledMode;
+    private TextView tvCurrentAccent;
+    private LinearLayout layoutAccentSwatches;
     private TextView tvCurrentLanguage;
     private TextView btnDefaultSpeed;
     private TextView btnAudioResumeRewind;
@@ -100,15 +110,6 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     private final CompoundButton.OnCheckedChangeListener sleepSwitchListener =
             (buttonView, isChecked) -> settingsDao.setSleepTimerEnabled(isChecked);
 
-    private final CompoundButton.OnCheckedChangeListener oledSwitchListener =
-            (buttonView, isChecked) -> {
-                String targetTheme = isChecked ? SettingsDao.THEME_OLED : SettingsDao.THEME_DARK;
-                if (!targetTheme.equals(settingsDao.getThemeMode())) {
-                    settingsDao.setThemeMode(targetTheme);
-                    recreate();
-                }
-            };
-
     private final CompoundButton.OnCheckedChangeListener autoBookmarkListener =
             (buttonView, isChecked) -> settingsDao.setAutoBookmark(isChecked);
 
@@ -122,7 +123,7 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
         settingsDao = new SettingsDao(this);
-        appliedThemeMode = settingsDao.getThemeMode();
+        appliedThemeMode = ThemeHelper.getCurrentThemeSignature(this);
         appliedLanguageTag = settingsDao.getLanguageTag();
         ThemeHelper.applyTheme(this, false);
         super.onCreate(savedInstanceState);
@@ -142,7 +143,7 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!settingsDao.getThemeMode().equals(appliedThemeMode)
+        if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)
                 || !settingsDao.getLanguageTag().equals(appliedLanguageTag)) {
             recreate();
             return;
@@ -184,7 +185,8 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         btnInterval60 = findViewById(R.id.btnInterval60);
 
         tvCurrentTheme = findViewById(R.id.tvCurrentTheme);
-        switchOledMode = findViewById(R.id.switchOledMode);
+        tvCurrentAccent = findViewById(R.id.tvCurrentAccent);
+        layoutAccentSwatches = findViewById(R.id.layoutAccentSwatches);
         tvCurrentLanguage = findViewById(R.id.tvCurrentLanguage);
         btnDefaultSpeed = findViewById(R.id.btnDefaultSpeed);
         btnAudioResumeRewind = findViewById(R.id.btnAudioResumeRewind);
@@ -263,9 +265,9 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         String themeMode = settingsDao.getThemeMode();
         tvCurrentTheme.setText(getThemeDisplayName(themeMode));
 
-        switchOledMode.setOnCheckedChangeListener(null);
-        switchOledMode.setChecked(SettingsDao.THEME_OLED.equals(themeMode));
-        switchOledMode.setOnCheckedChangeListener(oledSwitchListener);
+        String accentCode = settingsDao.getAccentColor();
+        tvCurrentAccent.setText(getAccentDisplayName(accentCode));
+        renderAccentSwatches(accentCode);
 
         tvCurrentLanguage.setText(getLanguageDisplayName(settingsDao.getLanguageTag()));
         btnDefaultSpeed.setText(formatSpeed(settingsDao.getDefaultAudioSpeed()));
@@ -590,11 +592,71 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         }
     }
 
+    private void renderAccentSwatches(@NonNull String activeAccent) {
+        layoutAccentSwatches.removeAllViews();
+        float density = getResources().getDisplayMetrics().density;
+        int outerSize = (int) (44 * density);
+        int innerSize = (int) (30 * density);
+        int strokePx = (int) (2.5f * density);
+        int ringColor = resolveAttrColor(R.attr.ereaderTextPrimary);
+
+        for (String code : ACCENT_CODES) {
+            boolean selected = code.equals(activeAccent);
+            android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
+            LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(0, outerSize, 1f);
+            cell.setLayoutParams(cellLp);
+            cell.setClickable(true);
+            cell.setFocusable(true);
+            cell.setContentDescription(getAccentDisplayName(code));
+
+            View dot = new View(this);
+            android.widget.FrameLayout.LayoutParams dotLp = new android.widget.FrameLayout.LayoutParams(
+                    innerSize, innerSize, android.view.Gravity.CENTER);
+            dot.setLayoutParams(dotLp);
+
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bg.setColor(ContextCompat.getColor(this, ThemeHelper.getAccentSwatchColorRes(code)));
+            if (selected) {
+                bg.setStroke(strokePx, ringColor);
+                dot.setScaleX(1.12f);
+                dot.setScaleY(1.12f);
+            }
+            dot.setBackground(bg);
+
+            cell.addView(dot);
+            cell.setOnClickListener(v -> {
+                if (!code.equals(settingsDao.getAccentColor())) {
+                    settingsDao.setAccentColor(code);
+                    recreate();
+                }
+            });
+            layoutAccentSwatches.addView(cell);
+        }
+    }
+
+    @NonNull
+    private String getAccentDisplayName(@NonNull String code) {
+        switch (code) {
+            case SettingsDao.ACCENT_BLUE:
+                return getString(R.string.accent_blue);
+            case SettingsDao.ACCENT_EMERALD:
+                return getString(R.string.accent_emerald);
+            case SettingsDao.ACCENT_AMBER:
+                return getString(R.string.accent_amber);
+            case SettingsDao.ACCENT_CORAL:
+                return getString(R.string.accent_coral);
+            case SettingsDao.ACCENT_TEAL:
+                return getString(R.string.accent_teal);
+            case SettingsDao.ACCENT_PURPLE:
+            default:
+                return getString(R.string.accent_purple);
+        }
+    }
+
     @NonNull
     private String getThemeDisplayName(@NonNull String code) {
         switch (code) {
-            case SettingsDao.THEME_OLED:
-                return getString(R.string.theme_oled);
             case SettingsDao.THEME_LIGHT:
                 return getString(R.string.theme_light);
             case SettingsDao.THEME_SEPIA:

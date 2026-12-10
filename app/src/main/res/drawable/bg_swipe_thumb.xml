@@ -4,5 +4,5 @@
     <size
         android:width="48dp"
         android:height="48dp" />
-    <solid android:color="@color/primary_container" />
+    <solid android:color="?attr/colorPrimaryContainer" />
 </shape>

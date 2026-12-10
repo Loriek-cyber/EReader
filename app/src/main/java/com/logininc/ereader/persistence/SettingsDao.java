@@ -15,9 +15,15 @@ import com.logininc.ereader.persistence.DatabaseContract.SettingsEntry;
 public class SettingsDao {
 
     public static final String THEME_DARK = "DARK";
-    public static final String THEME_OLED = "OLED";
     public static final String THEME_LIGHT = "LIGHT";
     public static final String THEME_SEPIA = "SEPIA";
+
+    public static final String ACCENT_PURPLE = "PURPLE";
+    public static final String ACCENT_BLUE = "BLUE";
+    public static final String ACCENT_EMERALD = "EMERALD";
+    public static final String ACCENT_AMBER = "AMBER";
+    public static final String ACCENT_CORAL = "CORAL";
+    public static final String ACCENT_TEAL = "TEAL";
 
     public static final String METADATA_SOURCE_FILE = "FILE";
     public static final String METADATA_SOURCE_AUDNEXUS = "AUDNEXUS";
@@ -30,6 +36,7 @@ public class SettingsDao {
     public static final String KEY_EBOOK_FOLDER_URI = "ebook_folder_uri";
     public static final String KEY_AUDIO_FOLDER_URI = "audio_folder_uri";
     public static final String KEY_THEME_MODE = "theme_mode";
+    public static final String KEY_ACCENT_COLOR = "accent_color";
     public static final String KEY_LANGUAGE_TAG = "language_tag";
     public static final String KEY_READER_FONT_SIZE = "reader_font_size_sp";
     public static final String KEY_READER_FONT_FAMILY = "reader_font_family";
@@ -153,11 +160,21 @@ public class SettingsDao {
 
     @NonNull
     public String getThemeMode() {
-        return getString(KEY_THEME_MODE, THEME_DARK);
+        String mode = getString(KEY_THEME_MODE, THEME_DARK);
+        return "OLED".equals(mode) ? THEME_DARK : mode;
     }
 
     public void setThemeMode(@NonNull String themeMode) {
-        putString(KEY_THEME_MODE, themeMode);
+        putString(KEY_THEME_MODE, "OLED".equals(themeMode) ? THEME_DARK : themeMode);
+    }
+
+    @NonNull
+    public String getAccentColor() {
+        return getString(KEY_ACCENT_COLOR, ACCENT_PURPLE);
+    }
+
+    public void setAccentColor(@NonNull String accentColor) {
+        putString(KEY_ACCENT_COLOR, accentColor);
     }
 
     @NonNull

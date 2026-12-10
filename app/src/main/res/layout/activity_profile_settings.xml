@@ -744,49 +744,63 @@
                         android:layout_marginVertical="@dimen/space_md"
                         android:background="?attr/ereaderBorderSubtle" />
 
-                    <!-- OLED Quick Toggle -->
+                    <!-- Secondary / Accent Color Selector -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:background="@drawable/bg_rounded_container"
-                            android:contentDescription="@null"
-                            android:padding="7dp"
-                            android:src="@drawable/ic_moon"
-                            app:tint="?attr/ereaderTextAccent" />
+                        android:orientation="vertical">
 
                         <LinearLayout
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="@dimen/space_sm"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/viewAccentPreviewDot"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_circle_primary" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginHorizontal="@dimen/space_sm"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/TextAppearance.EReader.BodyMd"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/settings_accent_title" />
+
+                                <TextView
+                                    style="@style/TextAppearance.EReader.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/settings_accent_desc"
+                                    android:textColor="?attr/ereaderTextMuted" />
+                            </LinearLayout>
 
                             <TextView
-                                style="@style/TextAppearance.EReader.BodyMd"
+                                android:id="@+id/tvCurrentAccent"
+                                style="@style/TextAppearance.EReader.BodySm"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/settings_oled_title" />
-
-                            <TextView
-                                style="@style/TextAppearance.EReader.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/settings_oled_desc"
-                                android:textColor="?attr/ereaderTextMuted" />
+                                android:background="@drawable/bg_rounded_container"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="6dp"
+                                android:textColor="?attr/ereaderTextPrimary" />
                         </LinearLayout>
 
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchOledMode"
-                            style="@style/Widget.EReader.Switch"
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:id="@+id/layoutAccentSwatches"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:contentDescription="@string/settings_oled_title" />
+                            android:layout_marginTop="@dimen/space_sm"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal" />
                     </LinearLayout>
 
                     <View

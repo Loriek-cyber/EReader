@@ -99,7 +99,7 @@ public class EbookChaptersActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
         settingsDao = new SettingsDao(this);
-        appliedThemeMode = settingsDao.getThemeMode();
+        appliedThemeMode = ThemeHelper.getCurrentThemeSignature(this);
         ThemeHelper.applyTheme(this, true);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_ebook_chapters);
@@ -115,7 +115,7 @@ public class EbookChaptersActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!settingsDao.getThemeMode().equals(appliedThemeMode)) {
+        if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)) {
             recreate();
             return;
         }

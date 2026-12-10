@@ -58,7 +58,7 @@
                         <View
                             android:layout_width="24dp"
                             android:layout_height="1dp"
-                            android:background="@color/border_active" />
+                            android:background="?attr/colorPrimaryContainer" />
 
                         <TextView
                             android:id="@+id/tvReaderChapterLabel"
@@ -73,7 +73,7 @@
                         <View
                             android:layout_width="24dp"
                             android:layout_height="1dp"
-                            android:background="@color/border_active" />
+                            android:background="?attr/colorPrimaryContainer" />
                     </LinearLayout>
 
                     <TextView
@@ -415,7 +415,6 @@
                     style="@style/Widget.EReader.Button.Secondary"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="@dimen/space_xs"
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
@@ -423,21 +422,6 @@
                     android:paddingHorizontal="@dimen/space_xs"
                     android:paddingVertical="@dimen/space_xs"
                     android:text="@string/reader_font_sans"
-                    android:textSize="12sp"
-                    app:cornerRadius="@dimen/radius_sm" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnThemeOled"
-                    style="@style/Widget.EReader.Button.Secondary"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:minHeight="@dimen/touch_target_min"
-                    android:paddingHorizontal="@dimen/space_xs"
-                    android:paddingVertical="@dimen/space_xs"
-                    android:text="@string/reader_theme_oled"
                     android:textSize="12sp"
                     app:cornerRadius="@dimen/radius_sm" />
             </LinearLayout>

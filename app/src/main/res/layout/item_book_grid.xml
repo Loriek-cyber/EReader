@@ -76,7 +76,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/primary"
+            android:textColor="?attr/colorPrimary"
             android:textStyle="bold"
             app:layout_constraintBaseline_toBaselineOf="@id/tvBookStatusLabel"
             app:layout_constraintEnd_toEndOf="parent"

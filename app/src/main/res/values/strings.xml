@@ -94,7 +94,6 @@
     <string name="reader_font_size_fmt">%1$dsp</string>
     <string name="reader_font_serif">Serif</string>
     <string name="reader_font_sans">Sans</string>
-    <string name="reader_theme_oled">Notturno OLED</string>
     <string name="reader_complete_chapter">Concludi capitolo</string>
     <string name="reader_next_chapter_cta">Capitolo successivo</string>
     <string name="reader_complete_book">Concludi libro</string>
@@ -183,12 +182,17 @@
     <string name="settings_sleep_end_picker">Ora di fine fascia notturna</string>
 
     <string name="settings_prefs_title">Preferenze Lettore, Temi &amp; Lingua</string>
-    <string name="settings_oled_title">Tema scuro profondo (OLED)</string>
-    <string name="settings_oled_desc">Nero assoluto #000000 per minor consumo</string>
+    <string name="settings_accent_title">Colore secondario</string>
+    <string name="settings_accent_desc">Colore di pulsanti, badge e controlli</string>
+    <string name="accent_purple">Viola</string>
+    <string name="accent_blue">Blu Oceano</string>
+    <string name="accent_emerald">Verde Smeraldo</string>
+    <string name="accent_amber">Ambra</string>
+    <string name="accent_coral">Corallo</string>
+    <string name="accent_teal">Ottanio</string>
     <string name="settings_theme_title">Tema applicazione</string>
     <string name="settings_theme_desc">Scegli la palette visiva dell’app</string>
     <string name="theme_dark">Scuro Elegante</string>
-    <string name="theme_oled">Notturno OLED</string>
     <string name="theme_light">Chiaro Carta</string>
     <string name="theme_sepia">Seppia Caldo</string>
     <string name="settings_language_title">Lingua</string>
