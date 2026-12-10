@@ -78,6 +78,7 @@
         <item name="colorPrimaryContainer">@color/light_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/light_primary</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container_light</item>
         <item name="colorSurface">@color/light_surface</item>
         <item name="colorOnSurface">@color/light_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/light_text_secondary</item>
@@ -117,6 +118,7 @@
         <item name="colorPrimaryContainer">@color/sepia_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/sepia_primary</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container_light</item>
         <item name="colorSurface">@color/sepia_surface</item>
         <item name="colorOnSurface">@color/sepia_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/sepia_text_secondary</item>
@@ -210,7 +212,7 @@
         <item name="colorPrimaryContainer">@color/accent_purple_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_purple_container</item>
-        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_purple_text_light</item>
     </style>
 
@@ -219,7 +221,7 @@
         <item name="colorPrimaryContainer">@color/accent_blue_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_blue_container</item>
-        <item name="colorSecondaryContainer">@color/accent_blue_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_blue_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_blue_text_light</item>
     </style>
 
@@ -228,7 +230,7 @@
         <item name="colorPrimaryContainer">@color/accent_emerald_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_emerald_container</item>
-        <item name="colorSecondaryContainer">@color/accent_emerald_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_emerald_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_emerald_text_light</item>
     </style>
 
@@ -237,7 +239,7 @@
         <item name="colorPrimaryContainer">@color/accent_amber_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_amber_container</item>
-        <item name="colorSecondaryContainer">@color/accent_amber_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_amber_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_amber_text_light</item>
     </style>
 
@@ -246,7 +248,7 @@
         <item name="colorPrimaryContainer">@color/accent_coral_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_coral_container</item>
-        <item name="colorSecondaryContainer">@color/accent_coral_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_coral_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_coral_text_light</item>
     </style>
 
@@ -255,7 +257,7 @@
         <item name="colorPrimaryContainer">@color/accent_teal_container</item>
         <item name="colorOnPrimaryContainer">@color/white</item>
         <item name="colorSecondary">@color/accent_teal_container</item>
-        <item name="colorSecondaryContainer">@color/accent_teal_secondary_container</item>
+        <item name="colorSecondaryContainer">@color/accent_teal_secondary_container_light</item>
         <item name="ereaderTextAccent">@color/accent_teal_text_light</item>
     </style>
 </resources>

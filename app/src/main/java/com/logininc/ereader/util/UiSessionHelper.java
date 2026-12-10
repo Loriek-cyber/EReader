@@ -3,6 +3,7 @@ package com.logininc.ereader.util;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,14 +15,18 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.logininc.ereader.R;
 import com.logininc.ereader.model.AudioBook;
 import com.logininc.ereader.model.Chapter;
@@ -51,6 +56,7 @@ public final class UiSessionHelper {
             @NonNull BottomNavigationView bottomNav,
             int selectedItemId
     ) {
+        applyBottomNavigationAccentColors(activity, bottomNav);
         bottomNav.setSaveEnabled(false);
         bottomNav.setOnItemSelectedListener(null);
         bottomNav.setOnItemReselectedListener(null);
@@ -73,9 +79,58 @@ public final class UiSessionHelper {
 
     public static void syncBottomNavigation(@NonNull Activity activity, int selectedItemId) {
         BottomNavigationView bottomNav = activity.findViewById(R.id.bottomNavigation);
-        if (bottomNav != null && bottomNav.getSelectedItemId() != selectedItemId) {
+        if (bottomNav == null) {
+            return;
+        }
+        applyBottomNavigationAccentColors(activity, bottomNav);
+        if (bottomNav.getSelectedItemId() != selectedItemId) {
             bindBottomNavigation(activity, bottomNav, selectedItemId);
         }
+    }
+
+    /**
+     * Resolves the active theme &amp; accent overlay attributes from the activity theme and applies
+     * them to the bottom navigation bar's active icon, active label, indicator pill, and ripple.
+     */
+    public static void applyBottomNavigationAccentColors(
+            @NonNull Context context,
+            @NonNull BottomNavigationView bottomNav
+    ) {
+        @ColorInt int fallbackAccent = ContextCompat.getColor(context, R.color.accent_purple_primary);
+        @ColorInt int fallbackMuted = ContextCompat.getColor(context, R.color.text_muted);
+        @ColorInt int fallbackIndicator = ContextCompat.getColor(context, R.color.accent_purple_secondary_container);
+
+        @ColorInt int activeIconColor = MaterialColors.getColor(
+                context, androidx.appcompat.R.attr.colorPrimary, fallbackAccent);
+        @ColorInt int activeTextColor = MaterialColors.getColor(
+                context, R.attr.ereaderTextAccent, activeIconColor);
+        @ColorInt int inactiveColor = MaterialColors.getColor(
+                context, R.attr.ereaderTextMuted, fallbackMuted);
+        @ColorInt int indicatorColor = MaterialColors.getColor(
+                context, com.google.android.material.R.attr.colorSecondaryContainer, fallbackIndicator);
+
+        int[][] states = new int[][]{
+                new int[]{android.R.attr.state_checked},
+                new int[]{}
+        };
+
+        bottomNav.setItemIconTintList(new ColorStateList(states, new int[]{activeIconColor, inactiveColor}));
+        bottomNav.setItemTextColor(new ColorStateList(states, new int[]{activeTextColor, inactiveColor}));
+        bottomNav.setItemActiveIndicatorColor(ColorStateList.valueOf(indicatorColor));
+
+        int[][] rippleStates = new int[][]{
+                new int[]{android.R.attr.state_pressed},
+                new int[]{android.R.attr.state_focused},
+                new int[]{android.R.attr.state_hovered},
+                new int[]{}
+        };
+        int[] rippleColors = new int[]{
+                ColorUtils.setAlphaComponent(activeIconColor, 36),
+                ColorUtils.setAlphaComponent(activeIconColor, 31),
+                ColorUtils.setAlphaComponent(activeIconColor, 20),
+                ColorUtils.setAlphaComponent(activeIconColor, 0)
+        };
+        bottomNav.setItemRippleColor(new ColorStateList(rippleStates, rippleColors));
     }
 
     @Nullable

@@ -161,12 +161,13 @@
     <style name="Widget.EReader.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">?attr/ereaderNavBg</item>
         <item name="itemIconTint">@color/selector_nav_item</item>
-        <item name="itemTextColor">@color/selector_nav_item</item>
+        <item name="itemTextColor">@color/selector_nav_item_text</item>
+        <item name="itemRippleColor">@color/selector_nav_ripple</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.EReader.BottomNavigation.Indicator</item>
         <item name="labelVisibilityMode">labeled</item>
     </style>
 
     <style name="Widget.EReader.BottomNavigation.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/secondary_container_60</item>
+        <item name="android:color">?attr/colorSecondaryContainer</item>
     </style>
 </resources>
