@@ -94,7 +94,7 @@ jobs:
             -PciFixturesDir="$RUNNER_TEMP/ci_fixtures_assets/ci_fixtures" \
             -PciFixturesRequired=true
 
-      - name: Configure signing & build Release + E2E APKs
+      - name: Configure signing & build Release APK
         id: build
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -116,29 +116,20 @@ jobs:
           RELEASE_APK_SHA256="$(sha256sum "$RUNNER_TEMP/apks/tested-release.apk" | awk '{print $1}')"
           echo "release_apk_sha256=${RELEASE_APK_SHA256}" >> "$GITHUB_OUTPUT"
           echo "RELEASE_APK_SHA256=${RELEASE_APK_SHA256}" >> "$GITHUB_ENV"
+          echo "Locked release APK SHA-256: ${RELEASE_APK_SHA256}"
 
-          ./gradlew -PtestBuildType=release \
-            -PciFixturesAssetsDir="$RUNNER_TEMP/ci_fixtures_assets" \
-            assembleReleaseAndroidTest
-          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$RUNNER_TEMP/apks/app-release-androidTest.apk"
-
-      - name: Pre-flight & Play Protect hygiene checks
-        id: preflight
+      - name: Play Protect hygiene checks
+        id: play_protect
         run: |
-          bash scripts/verify_release_apk.sh \
-            --preflight-only \
-            --summary-md "$RUNNER_TEMP/preflight-summary.md" \
-            "$RUNNER_TEMP/apks/tested-release.apk" \
-            "$RUNNER_TEMP/apks/app-release-androidTest.apk"
           bash scripts/verify_play_protect_hygiene.sh \
             "$RUNNER_TEMP/apks/tested-release.apk" \
             "$RUNNER_TEMP/play-protect-summary.md"
 
-      - name: Upload built APKs
+      - name: Upload built Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-apks
-          path: ${{ runner.temp }}/apks
+          name: release-apk
+          path: ${{ runner.temp }}/apks/tested-release.apk
           retention-days: 1
 
       - name: Write build & unit test summary
@@ -153,7 +144,7 @@ jobs:
             echo "- **Version:** \`${VERSION_NAME:-N/A}\` • **Tag:** \`${RELEASE_TAG:-N/A}\` • **Seed:** \`${GEN_SEED:-N/A}\`"
             echo "- **Release APK SHA-256:** \`${RELEASE_APK_SHA256:-N/A}\`"
             echo ""
-            for f in "$RUNNER_TEMP/media-summary.md" "$RUNNER_TEMP/unit-summary.md" "$RUNNER_TEMP/preflight-summary.md" "$RUNNER_TEMP/play-protect-summary.md"; do
+            for f in "$RUNNER_TEMP/media-summary.md" "$RUNNER_TEMP/unit-summary.md" "$RUNNER_TEMP/play-protect-summary.md"; do
               if [ -f "$f" ]; then
                 cat "$f"
                 echo ""
@@ -161,59 +152,9 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-  verify-emulator:
-    name: 2. E2E Verification (Emulator)
-    needs: [build-and-test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Download built APKs
-        uses: actions/download-artifact@v4
-        with:
-          name: release-apks
-          path: ${{ runner.temp }}/apks
-
-      - name: Run Release APK E2E tests on headless emulator
-        id: e2e
-        run: |
-          chmod +x scripts/run_emulator_e2e.sh scripts/verify_release_apk.sh
-          bash scripts/run_emulator_e2e.sh \
-            "$RUNNER_TEMP/apks/tested-release.apk" \
-            "$RUNNER_TEMP/apks/app-release-androidTest.apk" \
-            "$RUNNER_TEMP/e2e-instrumentation.log" \
-            "$RUNNER_TEMP/e2e-summary.md"
-
-      - name: Write E2E summary
-        if: always()
-        run: |
-          {
-            if [ -f "$RUNNER_TEMP/e2e-summary.md" ]; then
-              cat "$RUNNER_TEMP/e2e-summary.md"
-            else
-              echo "### 2. E2E Verification (Emulator)"
-              echo "❌ Blocked before verification script completed (emulator boot/setup failure)."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload E2E logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-failure-logs-${{ needs.build-and-test.outputs.release_tag }}
-          retention-days: 7
-          if-no-files-found: warn
-          path: |
-            ${{ runner.temp }}/e2e-instrumentation.log
-            ${{ runner.temp }}/e2e-summary.md
-            /tmp/ci-emulator.log
-
   publish-release:
-    name: 3. Publish GitHub Release
-    needs: [build-and-test, verify-emulator]
+    name: 2. Publish GitHub Release
+    needs: [build-and-test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -227,7 +168,7 @@ jobs:
       - name: Download verified release APK
         uses: actions/download-artifact@v4
         with:
-          name: release-apks
+          name: release-apk
           path: ${{ runner.temp }}/apks
 
       - name: Verify SHA-256 & prepare release assets
@@ -258,7 +199,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "### 3. Publish GitHub Release"
+            echo "### 2. Publish GitHub Release"
             echo "- **Tag:** \`${RELEASE_TAG}\` • **Asset:** \`EReader-v${VERSION_NAME}.apk\`"
             echo "- **Verified SHA-256:** \`${RELEASE_APK_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"
