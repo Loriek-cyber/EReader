@@ -69,25 +69,54 @@
             android:paddingHorizontal="@dimen/margin_screen"
             android:paddingBottom="@dimen/space_base">
 
+            <!-- Audiobook Title & Author Header -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvPlayerTitle"
+                    style="@style/TextAppearance.EReader.HeadlineLg"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2" />
+
+                <TextView
+                    android:id="@+id/tvPlayerAuthor"
+                    style="@style/TextAppearance.EReader.BodySm"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="?attr/ereaderTextSecondary" />
+            </LinearLayout>
+
             <!-- Central Artwork Stage -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:minHeight="308dp"
-                android:paddingVertical="@dimen/space_xs">
+                android:minHeight="276dp"
+                android:paddingVertical="@dimen/space_sm">
 
                 <View
-                    android:layout_width="240dp"
-                    android:layout_height="240dp"
+                    android:layout_width="220dp"
+                    android:layout_height="220dp"
                     android:layout_gravity="center"
                     android:background="@drawable/bg_ambient_glow" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardPlayerArtwork"
                     style="@style/Widget.EReader.Card.Elevated"
-                    android:layout_width="230dp"
-                    android:layout_height="300dp"
+                    android:layout_width="212dp"
+                    android:layout_height="268dp"
                     android:layout_gravity="center"
                     app:cardCornerRadius="@dimen/radius_xl"
                     app:cardElevation="16dp">
@@ -168,25 +197,37 @@
                 </com.google.android.material.card.MaterialCardView>
             </FrameLayout>
 
-            <!-- Track Information & Chapter Pill -->
+            <!-- Current Chapter Name & Chapter Number -->
             <LinearLayout
+                android:id="@+id/btnPlayerChapterPill"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_sm"
+                android:layout_marginTop="@dimen/space_xs"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingVertical="@dimen/space_xs">
+
+                <TextView
+                    android:id="@+id/tvPlayerChapterTitle"
+                    style="@style/TextAppearance.EReader.HeadlineSm"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2" />
 
                 <LinearLayout
-                    android:id="@+id/btnPlayerChapterPill"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:background="@drawable/bg_chip_default"
-                    android:clickable="true"
-                    android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="@dimen/space_md"
-                    android:paddingVertical="5dp">
+                    android:paddingVertical="4dp">
 
                     <ImageView
                         android:layout_width="14dp"
@@ -205,34 +246,13 @@
                         android:maxLines="1"
                         android:textColor="?attr/ereaderTextAccent" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvPlayerTitle"
-                    style="@style/TextAppearance.EReader.DisplayLg"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_md"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="2" />
-
-                <TextView
-                    android:id="@+id/tvPlayerAuthor"
-                    style="@style/TextAppearance.EReader.BodyMd"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:textColor="?attr/ereaderTextSecondary" />
             </LinearLayout>
 
             <!-- Timeline Scrubber -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_lg"
+                android:layout_marginTop="@dimen/space_md"
                 android:orientation="vertical">
 
                 <com.google.android.material.slider.Slider

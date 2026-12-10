@@ -61,6 +61,7 @@ public class AudioPlayerActivity extends AppCompatActivity {
 
     private ImageView ivCover;
     private TextView tvArtworkSeekFeedback;
+    private TextView tvChapterTitle;
     private TextView tvChapterPill;
     private TextView tvTitle;
     private TextView tvAuthor;
@@ -237,6 +238,7 @@ public class AudioPlayerActivity extends AppCompatActivity {
 
         ivCover = findViewById(R.id.ivPlayerCover);
         tvArtworkSeekFeedback = findViewById(R.id.tvArtworkSeekFeedback);
+        tvChapterTitle = findViewById(R.id.tvPlayerChapterTitle);
         tvChapterPill = findViewById(R.id.tvPlayerChapterPill);
         tvTitle = findViewById(R.id.tvPlayerTitle);
         tvAuthor = findViewById(R.id.tvPlayerAuthor);
@@ -270,10 +272,15 @@ public class AudioPlayerActivity extends AppCompatActivity {
 
         UiSessionHelper.loadCover(ivCover, audioBook.getCoverUri());
         tvTitle.setText(audioBook.getTitle());
-        String authorOrNarrator = !audioBook.getNarrator().isEmpty()
-                ? audioBook.getNarrator()
-                : audioBook.getAuthor();
-        tvAuthor.setText(authorOrNarrator);
+        String authorLine = audioBook.getAuthor().trim();
+        String narrator = audioBook.getNarrator().trim();
+        if (!narrator.isEmpty() && !narrator.equalsIgnoreCase(authorLine)) {
+            authorLine = authorLine.isEmpty()
+                    ? getString(R.string.format_narrator, narrator)
+                    : authorLine + " • " + getString(R.string.format_narrator, narrator);
+        }
+        tvAuthor.setText(authorLine);
+        tvAuthor.setVisibility(authorLine.isEmpty() ? View.GONE : View.VISIBLE);
 
         findViewById(R.id.btnPlayerBookmark).setOnClickListener(v -> showAddBookmarkOrNoteDialog());
 
@@ -416,16 +423,20 @@ public class AudioPlayerActivity extends AppCompatActivity {
         if (activeTitle instanceof AudioBook && activeTitle.getId() == audioBook.getId()) {
             audioBook = (AudioBook) activeTitle;
         }
-        String chapterPill = getString(
-                R.string.format_chapter_of_total,
-                audioBook.getCurrentChapter(),
-                audioBook.getLenChapters()
-        );
+        String chapterNumLabel = getString(R.string.format_chapter_n, audioBook.getCurrentChapter());
         Chapter currentCh = chapterDao.getChapter(audioBook.getId(), audioBook.getCurrentChapter());
-        if (currentCh != null && !currentCh.getChapterTitle().isEmpty()) {
-            chapterPill = chapterPill + " • " + currentCh.getChapterTitle();
+        String chapterName = currentCh != null ? currentCh.getChapterTitle().trim() : "";
+        if (!chapterName.isEmpty() && !chapterName.equalsIgnoreCase(chapterNumLabel)) {
+            tvChapterTitle.setText(chapterName);
+            tvChapterPill.setText(chapterNumLabel);
+        } else {
+            tvChapterTitle.setText(chapterNumLabel);
+            tvChapterPill.setText(getString(
+                    R.string.format_chapter_of_total,
+                    audioBook.getCurrentChapter(),
+                    audioBook.getLenChapters()
+            ));
         }
-        tvChapterPill.setText(chapterPill);
         btnPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play);
 
         float speed = PlaybackSessionManager.getInstance().getPlaybackSpeed();
