@@ -288,4 +288,37 @@
     <string name="external_open_loading">Opening in EReader…</string>
     <string name="external_open_unsupported">Unsupported format. Use EPUB, PDF, or M4B files.</string>
     <string name="external_open_error">Unable to import or open the selected file.</string>
+
+    <!-- Offline Neural TTS -->
+    <string name="reader_hud_tts">Listen</string>
+    <string name="cd_tts_toggle">Voice reading</string>
+    <string name="cd_tts_prev_sentence">Previous sentence</string>
+    <string name="cd_tts_next_sentence">Next sentence</string>
+    <string name="cd_tts_speed">Reading speed</string>
+    <string name="cd_tts_voice">Voice and dialogue</string>
+    <string name="cd_tts_close">Close voice reading</string>
+    <string name="tts_loading">Preparing voice…</string>
+    <string name="tts_no_text">No readable text in this chapter</string>
+    <string name="tts_error_fmt">TTS error: %1$s</string>
+    <string name="tts_voice_dialog_title">Reading voice</string>
+    <string name="tts_narrator_voice">Narrator voice</string>
+    <string name="tts_dialogue_switch">Dual-voice dialogue</string>
+    <string name="tts_dialogue_voice">Dialogue voice</string>
+    <string name="tts_speed_title">Voice reading speed</string>
+    <string name="tts_download_title">Offline voice model</string>
+    <string name="tts_download_message">Download Kokoro (~130 MB) to listen to books offline with natural voices.</string>
+    <string name="tts_download_btn">Download</string>
+    <string name="tts_downloading_fmt">Downloading… %1$s / %2$s</string>
+    <string name="tts_extracting">Extracting model…</string>
+    <string name="tts_download_cancelled">Download cancelled</string>
+    <string name="tts_download_error">Download error: %1$s</string>
+    <string name="tts_download_ready">Voice model ready</string>
+    <string name="settings_tts_title">Voice Reading (TTS)</string>
+    <string name="settings_tts_model">Kokoro model</string>
+    <string name="settings_tts_model_ready_fmt">Ready (%1$s)</string>
+    <string name="settings_tts_model_not_installed">Not downloaded (~130 MB)</string>
+    <string name="settings_tts_delete_confirm_title">Delete voice model</string>
+    <string name="settings_tts_delete_confirm_msg">Remove Kokoro model files from this device?</string>
+    <string name="settings_tts_deleted">Voice model deleted</string>
+    <string name="settings_tts_speed">Reading speed</string>
 </resources>

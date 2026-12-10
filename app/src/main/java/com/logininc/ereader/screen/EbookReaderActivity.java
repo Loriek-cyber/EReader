@@ -1,5 +1,6 @@
 package com.logininc.ereader.screen;
 
+import android.annotation.SuppressLint;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -10,7 +11,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.text.Layout;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.format.Formatter;
+import android.text.style.BackgroundColorSpan;
 import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -18,10 +25,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,10 +38,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.widget.NestedScrollView;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.logininc.ereader.R;
 import com.logininc.ereader.model.Book;
@@ -44,6 +55,10 @@ import com.logininc.ereader.persistence.ChapterDao;
 import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
+import com.logininc.ereader.tts.TtsModelManager;
+import com.logininc.ereader.tts.TtsPlaybackManager;
+import com.logininc.ereader.tts.TtsSegment;
+import com.logininc.ereader.tts.TtsVoiceCatalog;
 import com.logininc.ereader.util.ChapterTreeHelper;
 import com.logininc.ereader.util.EbookContentBlockHelper;
 import com.logininc.ereader.util.EpubImporter;
@@ -151,6 +166,79 @@ public class EbookReaderActivity extends AppCompatActivity {
     private TextView tvProgressPercent;
     private LinearProgressIndicator progressReader;
 
+    private static final float[] TTS_SPEED_OPTIONS = {0.75f, 0.85f, 1.0f, 1.15f, 1.25f, 1.5f, 1.75f, 2.0f};
+    private View ttsPlaybackBar;
+    private ImageButton btnTtsPrev;
+    private ImageButton btnTtsPlayPause;
+    private ProgressBar progressTtsLoading;
+    private ImageButton btnTtsNext;
+    private TextView btnTtsSpeed;
+    private ImageButton btnTtsVoice;
+    private ImageButton btnTtsClose;
+    private View btnActionTts;
+    private ImageView ivActionTts;
+    private TextView tvActionTts;
+    @Nullable
+    private TextView currentHighlightedTextView;
+    @Nullable
+    private BackgroundColorSpan currentHighlightSpan;
+    @Nullable
+    private TtsSegment pendingHighlightSegment;
+    @Nullable
+    private AlertDialog ttsDownloadDialog;
+    private boolean isTtsAutoChapterLoading = false;
+
+    private final TtsPlaybackManager.Listener ttsListener = new TtsPlaybackManager.Listener() {
+        @Override
+        public void onStateChanged(@NonNull TtsPlaybackManager.State state, int titleId, int chapterIndex) {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            updateTtsControlsUi();
+            if (state == TtsPlaybackManager.State.IDLE) {
+                clearTtsHighlight();
+            }
+        }
+
+        @Override
+        public void onSegmentChanged(@NonNull TtsSegment segment, int segmentIndex, int totalSegments) {
+            if (isFinishing() || isDestroyed() || book == null) {
+                return;
+            }
+            TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+            if (tts.getCurrentTitleId() != book.getId() || tts.getCurrentChapterIndex() != currentChapterIndex) {
+                pendingHighlightSegment = segment;
+                return;
+            }
+            pendingHighlightSegment = null;
+            applyTtsHighlight(segment);
+        }
+
+        @Override
+        public void onChapterChanged(int titleId, int newChapterIndex) {
+            if (isFinishing() || isDestroyed() || book == null || titleId != book.getId()) {
+                return;
+            }
+            if (newChapterIndex != currentChapterIndex) {
+                isTtsAutoChapterLoading = true;
+                try {
+                    loadChapter(newChapterIndex, false);
+                } finally {
+                    isTtsAutoChapterLoading = false;
+                }
+            }
+        }
+
+        @Override
+        public void onError(@NonNull String message) {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            updateTtsControlsUi();
+            Toast.makeText(EbookReaderActivity.this, getString(R.string.tts_error_fmt, message), Toast.LENGTH_LONG).show();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applySavedLocale(this);
@@ -219,7 +307,10 @@ public class EbookReaderActivity extends AppCompatActivity {
         super.onResume();
         if (!ThemeHelper.getCurrentThemeSignature(this).equals(appliedThemeMode)) {
             recreate();
+            return;
         }
+        TtsPlaybackManager.getInstance().addListener(ttsListener);
+        syncTtsUiWithManager();
     }
 
     @Override
@@ -243,6 +334,7 @@ public class EbookReaderActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        TtsPlaybackManager.getInstance().removeListener(ttsListener);
         super.onPause();
         saveCurrentReadingPosition();
     }
@@ -256,6 +348,9 @@ public class EbookReaderActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        TtsPlaybackManager.getInstance().removeListener(ttsListener);
+        dismissTtsDownloadDialog();
+        clearTtsHighlight();
         saveHandler.removeCallbacks(debouncedSaveRunnable);
         pdfRenderGeneration.incrementAndGet();
         pdfExecutor.execute(this::closePdfRenderer);
@@ -267,6 +362,7 @@ public class EbookReaderActivity extends AppCompatActivity {
         findViewById(R.id.btnReaderBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnReaderStop).setOnClickListener(v -> {
             saveCurrentReadingPosition();
+            TtsPlaybackManager.getInstance().stop(this);
             PlaybackSessionManager.getInstance().stopAndClearSession(this);
             finish();
         });
@@ -302,6 +398,18 @@ public class EbookReaderActivity extends AppCompatActivity {
         tvPageCounter = findViewById(R.id.tvReaderPageCounter);
         tvProgressPercent = findViewById(R.id.tvReaderProgressPercent);
         progressReader = findViewById(R.id.progressReader);
+
+        ttsPlaybackBar = findViewById(R.id.ttsPlaybackBar);
+        btnTtsPrev = findViewById(R.id.btnTtsPrev);
+        btnTtsPlayPause = findViewById(R.id.btnTtsPlayPause);
+        progressTtsLoading = findViewById(R.id.progressTtsLoading);
+        btnTtsNext = findViewById(R.id.btnTtsNext);
+        btnTtsSpeed = findViewById(R.id.btnTtsSpeed);
+        btnTtsVoice = findViewById(R.id.btnTtsVoice);
+        btnTtsClose = findViewById(R.id.btnTtsClose);
+        btnActionTts = findViewById(R.id.btnActionTts);
+        ivActionTts = findViewById(R.id.ivActionTts);
+        tvActionTts = findViewById(R.id.tvActionTts);
 
         btnGuideToggle.setOnClickListener(v -> {
             guideEnabled = !guideEnabled;
@@ -435,8 +543,27 @@ public class EbookReaderActivity extends AppCompatActivity {
         );
 
         toggleHudAction = () -> setImmersiveHudHidden(!immersiveHudHidden, true);
-        ReaderGestureHelper.attachSingleTapToToggleHud(tvProseBody, toggleHudAction);
+        attachProseTapHandler(tvProseBody, 0);
         ReaderGestureHelper.attachSingleTapToToggleHud(ivPdfPage, toggleHudAction);
+
+        btnActionTts.setOnClickListener(v -> onTtsActionTapped());
+        btnTtsPlayPause.setOnClickListener(v -> {
+            TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+            if (isTtsActiveForCurrentBook()) {
+                tts.togglePlayPause(this);
+            } else {
+                startTtsFromCurrentPosition();
+            }
+        });
+        btnTtsPrev.setOnClickListener(v -> TtsPlaybackManager.getInstance().previousSegment());
+        btnTtsNext.setOnClickListener(v -> TtsPlaybackManager.getInstance().nextSegment());
+        btnTtsSpeed.setOnClickListener(v -> showTtsSpeedDialog());
+        btnTtsVoice.setOnClickListener(v -> showTtsVoiceDialog());
+        btnTtsClose.setOnClickListener(v -> {
+            TtsPlaybackManager.getInstance().stop(this);
+            clearTtsHighlight();
+            updateTtsControlsUi();
+        });
 
         View.OnClickListener openChaptersListener = v -> {
             saveCurrentReadingPosition();
@@ -495,6 +622,7 @@ public class EbookReaderActivity extends AppCompatActivity {
     }
 
     private void loadChapter(int chapterIndex, boolean restoreSavedPosition) {
+        clearTtsHighlight();
         saveHandler.removeCallbacks(debouncedSaveRunnable);
         isRestoringPosition = false;
         int resolvedIndex = ChapterTreeHelper.resolveNearestLeafIndex(chapterTreeRoots, chapterIndex);
@@ -599,10 +727,19 @@ public class EbookReaderActivity extends AppCompatActivity {
                     isRestoringPosition = false;
                     updateScrollProgress(scrollContent);
                     syncReadingGuideVisual();
+                    applyPendingOrCurrentTtsHighlight();
                 });
             }
         }
         updateProgressFooter();
+        if (!isTtsAutoChapterLoading && isTtsActiveForCurrentBook()) {
+            if (isPdf || !hasProseText) {
+                TtsPlaybackManager.getInstance().stop(this);
+                updateTtsControlsUi();
+            } else {
+                startTtsForCurrentChapter(TtsSegment.BLOCK_INDEX_HEADING, 0);
+            }
+        }
     }
 
     private void populateRichChapterBlocks(@NonNull String body) {
@@ -616,6 +753,7 @@ public class EbookReaderActivity extends AppCompatActivity {
         int textBottomMargin = Math.round(4f * density);
 
         List<EbookContentBlockHelper.Block> blocks = EbookContentBlockHelper.parseBlocks(body);
+        int textBlockIndex = 0;
         for (int i = 0; i < blocks.size(); i++) {
             EbookContentBlockHelper.Block block = blocks.get(i);
             if (block.type == EbookContentBlockHelper.Block.Type.TEXT) {
@@ -630,9 +768,7 @@ public class EbookReaderActivity extends AppCompatActivity {
                 tv.setLayoutParams(lp);
                 applyTypographyToTextView(tv, sizeSp, family);
                 tv.setText(block.primary);
-                if (toggleHudAction != null) {
-                    ReaderGestureHelper.attachSingleTapToToggleHud(tv, toggleHudAction);
-                }
+                attachProseTapHandler(tv, textBlockIndex++);
                 layoutRichChapterContainer.addView(tv);
                 activeProseSegments.add(new ProseSegment(tv, block.startCharOffset));
             } else if (block.type == EbookContentBlockHelper.Block.Type.IMAGE) {
@@ -1594,5 +1730,560 @@ public class EbookReaderActivity extends AppCompatActivity {
                 })
                 .setNegativeButton(R.string.action_cancel, null)
                 .show();
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void attachProseTapHandler(@NonNull TextView tv, int blockIndex) {
+        GestureDetector detector = new GestureDetector(
+                this,
+                new GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public boolean onDown(@NonNull MotionEvent e) {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                        if (isTtsActiveForCurrentChapter()) {
+                            Layout layout = tv.getLayout();
+                            if (layout != null) {
+                                int x = Math.max(0, (int) e.getX() - tv.getTotalPaddingLeft() + tv.getScrollX());
+                                int y = Math.max(0, (int) e.getY() - tv.getTotalPaddingTop() + tv.getScrollY());
+                                int line = Math.max(0, Math.min(layout.getLineCount() - 1, layout.getLineForVertical(y)));
+                                int offset = layout.getOffsetForHorizontal(line, x);
+                                TtsPlaybackManager.getInstance().seekToOffset(blockIndex, offset);
+                                return true;
+                            }
+                        }
+                        if (toggleHudAction != null) {
+                            toggleHudAction.run();
+                        }
+                        return true;
+                    }
+                }
+        );
+        tv.setOnTouchListener((v, event) -> detector.onTouchEvent(event));
+    }
+
+    private boolean isTtsActiveForCurrentBook() {
+        TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+        return book != null && tts.isActive() && tts.getCurrentTitleId() == book.getId();
+    }
+
+    private boolean isTtsActiveForCurrentChapter() {
+        TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+        return book != null
+                && tts.isActive()
+                && tts.getCurrentTitleId() == book.getId()
+                && tts.getCurrentChapterIndex() == currentChapterIndex;
+    }
+
+    private void onTtsActionTapped() {
+        if (layoutPdfContainer != null && layoutPdfContainer.getVisibility() == View.VISIBLE) {
+            Toast.makeText(this, R.string.tts_no_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String contentText = currentChapter != null ? currentChapter.getContentText() : "";
+        if (contentText.trim().isEmpty()) {
+            Toast.makeText(this, R.string.tts_no_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (isTtsActiveForCurrentChapter()) {
+            TtsPlaybackManager.getInstance().togglePlayPause(this);
+            updateTtsControlsUi();
+            return;
+        }
+        if (!TtsModelManager.isModelReady(this)) {
+            showTtsModelDownloadDialog();
+            return;
+        }
+        startTtsFromCurrentPosition();
+    }
+
+    private void startTtsFromCurrentPosition() {
+        int startBlockIndex = TtsSegment.BLOCK_INDEX_HEADING;
+        int startCharOffset = 0;
+        if (scrollContent != null && scrollContent.getScrollY() > 24 && !activeProseSegments.isEmpty()) {
+            int docY = scrollContent.getScrollY() + Math.round(24f * getResources().getDisplayMetrics().density);
+            ProseSegment seg = findProseSegmentForDocY(docY);
+            if (seg != null) {
+                int idx = activeProseSegments.indexOf(seg);
+                if (idx >= 0) {
+                    startBlockIndex = idx;
+                    Layout layout = seg.textView.getLayout();
+                    if (layout != null) {
+                        int localY = Math.max(0, docY - getViewTopInScroll(seg.textView));
+                        int line = Math.max(0, Math.min(layout.getLineCount() - 1, layout.getLineForVertical(localY)));
+                        startCharOffset = layout.getLineStart(line);
+                    }
+                }
+            }
+        }
+        startTtsForCurrentChapter(startBlockIndex, startCharOffset);
+    }
+
+    private void startTtsForCurrentChapter(int startBlockIndex, int startCharOffset) {
+        if (book == null || currentChapter == null) {
+            return;
+        }
+        String contentText = currentChapter.getContentText();
+        if (contentText.trim().isEmpty()) {
+            Toast.makeText(this, R.string.tts_no_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String chapterTitle = currentChapter.getChapterTitle();
+        TtsPlaybackManager.getInstance().startReading(
+                this,
+                book.getId(),
+                currentChapterIndex,
+                chapterTitle,
+                contentText,
+                startBlockIndex,
+                startCharOffset,
+                buildTtsConfig()
+        );
+        updateTtsControlsUi();
+    }
+
+    @NonNull
+    private TtsPlaybackManager.TtsConfig buildTtsConfig() {
+        return new TtsPlaybackManager.TtsConfig(
+                settingsDao.getTtsNarratorVoice(),
+                settingsDao.isTtsDialogueEnabled(),
+                settingsDao.getTtsDialogueVoice(),
+                settingsDao.getTtsSpeed()
+        );
+    }
+
+    private void syncTtsUiWithManager() {
+        TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+        if (book != null && tts.isActive() && tts.getCurrentTitleId() == book.getId()) {
+            int activeChapter = tts.getCurrentChapterIndex();
+            if (activeChapter > 0 && activeChapter != currentChapterIndex) {
+                isTtsAutoChapterLoading = true;
+                try {
+                    loadChapter(activeChapter, false);
+                } finally {
+                    isTtsAutoChapterLoading = false;
+                }
+            } else {
+                TtsSegment seg = tts.getCurrentSegment();
+                if (seg != null) {
+                    applyTtsHighlight(seg);
+                }
+            }
+        } else {
+            clearTtsHighlight();
+        }
+        updateTtsControlsUi();
+    }
+
+    private void applyPendingOrCurrentTtsHighlight() {
+        if (!isTtsActiveForCurrentChapter()) {
+            return;
+        }
+        TtsSegment target = pendingHighlightSegment != null
+                ? pendingHighlightSegment
+                : TtsPlaybackManager.getInstance().getCurrentSegment();
+        pendingHighlightSegment = null;
+        if (target != null) {
+            applyTtsHighlight(target);
+        }
+    }
+
+    private void updateTtsControlsUi() {
+        if (ttsPlaybackBar == null) {
+            return;
+        }
+        TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+        boolean activeHere = isTtsActiveForCurrentBook();
+        ttsPlaybackBar.setVisibility(activeHere ? View.VISIBLE : View.GONE);
+
+        if (ivActionTts != null && tvActionTts != null) {
+            int tint = resolveAttrColor(activeHere ? androidx.appcompat.R.attr.colorPrimary : R.attr.ereaderTextPrimary);
+            ivActionTts.setImageTintList(ColorStateList.valueOf(tint));
+            tvActionTts.setTextColor(tint);
+        }
+
+        if (activeHere) {
+            TtsPlaybackManager.State state = tts.getState();
+            boolean loading = state == TtsPlaybackManager.State.LOADING;
+            boolean playing = state == TtsPlaybackManager.State.PLAYING;
+            progressTtsLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
+            btnTtsPlayPause.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+            btnTtsPlayPause.setAlpha(loading ? 0.55f : 1f);
+            btnTtsSpeed.setText(formatTtsSpeed(settingsDao.getTtsSpeed()));
+        }
+
+        if (readerBottomDock != null) {
+            readerBottomDock.post(this::updateGuideSafeBounds);
+        }
+    }
+
+    private void applyTtsHighlight(@NonNull TtsSegment segment) {
+        clearTtsHighlight();
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        TextView target;
+        if (segment.blockIndex == TtsSegment.BLOCK_INDEX_HEADING) {
+            target = tvChapterTitle;
+        } else if (segment.blockIndex >= 0 && segment.blockIndex < activeProseSegments.size()) {
+            target = activeProseSegments.get(segment.blockIndex).textView;
+        } else {
+            return;
+        }
+        if (target == null) {
+            return;
+        }
+        CharSequence raw = target.getText();
+        if (raw == null || raw.length() == 0) {
+            return;
+        }
+        int len = raw.length();
+        int start = Math.max(0, Math.min(segment.startCharOffset, len - 1));
+        int end = Math.max(start + 1, Math.min(segment.endCharOffset, len));
+        if (start >= end) {
+            return;
+        }
+
+        SpannableString spannable = new SpannableString(raw.toString());
+        int accentColor = resolveAttrColor(androidx.appcompat.R.attr.colorPrimary);
+        int highlightColor = ColorUtils.setAlphaComponent(accentColor, 64);
+        BackgroundColorSpan span = new BackgroundColorSpan(highlightColor);
+        spannable.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        target.setText(spannable, TextView.BufferType.SPANNABLE);
+        currentHighlightedTextView = target;
+        currentHighlightSpan = span;
+
+        scrollToKeepHighlightVisible(target, start, end);
+    }
+
+    private void clearTtsHighlight() {
+        if (currentHighlightedTextView != null && currentHighlightSpan != null) {
+            CharSequence text = currentHighlightedTextView.getText();
+            if (text instanceof Spannable) {
+                ((Spannable) text).removeSpan(currentHighlightSpan);
+            } else if (text != null) {
+                currentHighlightedTextView.setText(text.toString());
+            }
+        }
+        currentHighlightedTextView = null;
+        currentHighlightSpan = null;
+    }
+
+    private void scrollToKeepHighlightVisible(@NonNull TextView target, int start, int end) {
+        if (scrollContent == null || scrollContent.getChildCount() == 0) {
+            return;
+        }
+        Layout layout = target.getLayout();
+        if (layout == null) {
+            target.post(() -> {
+                if (!isFinishing() && !isDestroyed() && target.getLayout() != null) {
+                    scrollToKeepHighlightVisible(target, start, end);
+                }
+            });
+            return;
+        }
+        int len = Math.max(1, target.length());
+        int lineStart = layout.getLineForOffset(Math.max(0, Math.min(start, len - 1)));
+        int lineEnd = layout.getLineForOffset(Math.max(0, Math.min(Math.max(0, end - 1), len - 1)));
+        int viewTop = getViewTopInScroll(target);
+        int topDocY = viewTop + layout.getLineTop(lineStart);
+        int bottomDocY = viewTop + layout.getLineBottom(lineEnd);
+
+        int viewportH = scrollContent.getHeight();
+        if (viewportH <= 0) {
+            return;
+        }
+        int scrollY = scrollContent.getScrollY();
+        float density = getResources().getDisplayMetrics().density;
+        int topSafe = immersiveHudHidden
+                ? Math.round(16f * density)
+                : Math.round(getResources().getDimension(R.dimen.top_bar_height) + 16f * density);
+        int bottomSafe = (!immersiveHudHidden && readerBottomDock != null && readerBottomDock.getHeight() > 0)
+                ? readerBottomDock.getHeight() + Math.round(24f * density)
+                : Math.round(32f * density);
+
+        if (topDocY < scrollY + topSafe || bottomDocY > scrollY + viewportH - bottomSafe) {
+            int maxScroll = Math.max(0, scrollContent.getChildAt(0).getHeight() - viewportH);
+            int targetY = Math.max(0, Math.min(maxScroll, topDocY - Math.round(viewportH * 0.28f)));
+            scrollContent.smoothScrollTo(0, targetY);
+        }
+    }
+
+    private void showTtsSpeedDialog() {
+        float current = settingsDao.getTtsSpeed();
+        String[] labels = new String[TTS_SPEED_OPTIONS.length];
+        int checked = 2;
+        for (int i = 0; i < TTS_SPEED_OPTIONS.length; i++) {
+            labels[i] = formatTtsSpeed(TTS_SPEED_OPTIONS[i]);
+            if (Math.abs(TTS_SPEED_OPTIONS[i] - current) < 0.03f) {
+                checked = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tts_speed_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    float chosen = TTS_SPEED_OPTIONS[which];
+                    settingsDao.setTtsSpeed(chosen);
+                    TtsPlaybackManager.getInstance().setSpeed(chosen);
+                    if (btnTtsSpeed != null) {
+                        btnTtsSpeed.setText(formatTtsSpeed(chosen));
+                    }
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showTtsVoiceDialog() {
+        float density = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20f * density);
+        int rowPadV = Math.round(10f * density);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, pad / 2, pad, pad / 2);
+
+        TextView tvNarratorVal = new TextView(this);
+        tvNarratorVal.setText(TtsVoiceCatalog.getVoiceOrDefault(settingsDao.getTtsNarratorVoice()).displayName);
+        tvNarratorVal.setTextColor(resolveAttrColor(R.attr.ereaderTextAccent));
+
+        TextView tvDialogueVal = new TextView(this);
+        tvDialogueVal.setText(TtsVoiceCatalog.getVoiceOrDefault(settingsDao.getTtsDialogueVoice()).displayName);
+        tvDialogueVal.setTextColor(resolveAttrColor(R.attr.ereaderTextAccent));
+
+        LinearLayout narratorRow = buildQuickDialogRow(getString(R.string.tts_narrator_voice), tvNarratorVal, rowPadV);
+        LinearLayout dialogueRow = buildQuickDialogRow(getString(R.string.tts_dialogue_voice), tvDialogueVal, rowPadV);
+
+        LinearLayout switchRow = new LinearLayout(this);
+        switchRow.setOrientation(LinearLayout.HORIZONTAL);
+        switchRow.setGravity(Gravity.CENTER_VERTICAL);
+        switchRow.setPadding(0, rowPadV, 0, rowPadV);
+
+        TextView tvSwitchLabel = new TextView(this);
+        tvSwitchLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tvSwitchLabel.setText(R.string.tts_dialogue_switch);
+        tvSwitchLabel.setTextColor(resolveAttrColor(R.attr.ereaderTextPrimary));
+
+        MaterialSwitch switchDialogue = new MaterialSwitch(this);
+        boolean dialogueEnabled = settingsDao.isTtsDialogueEnabled();
+        switchDialogue.setChecked(dialogueEnabled);
+        dialogueRow.setEnabled(dialogueEnabled);
+        dialogueRow.setAlpha(dialogueEnabled ? 1f : 0.45f);
+
+        switchDialogue.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            settingsDao.setTtsDialogueEnabled(isChecked);
+            dialogueRow.setEnabled(isChecked);
+            dialogueRow.setAlpha(isChecked ? 1f : 0.45f);
+            TtsPlaybackManager.getInstance().setConfig(buildTtsConfig());
+        });
+
+        switchRow.addView(tvSwitchLabel);
+        switchRow.addView(switchDialogue);
+
+        narratorRow.setOnClickListener(v -> showSingleVoicePicker(true, () -> {
+            tvNarratorVal.setText(TtsVoiceCatalog.getVoiceOrDefault(settingsDao.getTtsNarratorVoice()).displayName);
+            tvDialogueVal.setText(TtsVoiceCatalog.getVoiceOrDefault(settingsDao.getTtsDialogueVoice()).displayName);
+        }));
+        dialogueRow.setOnClickListener(v -> {
+            if (!settingsDao.isTtsDialogueEnabled()) {
+                return;
+            }
+            showSingleVoicePicker(false, () ->
+                    tvDialogueVal.setText(TtsVoiceCatalog.getVoiceOrDefault(settingsDao.getTtsDialogueVoice()).displayName));
+        });
+
+        container.addView(narratorRow);
+        container.addView(switchRow);
+        container.addView(dialogueRow);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tts_voice_dialog_title)
+                .setView(container)
+                .setPositiveButton(R.string.action_close, null)
+                .show();
+    }
+
+    @NonNull
+    private LinearLayout buildQuickDialogRow(@NonNull String label, @NonNull TextView valueView, int padV) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, padV, 0, padV);
+        row.setClickable(true);
+        row.setFocusable(true);
+        TypedValue ripple = new TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
+
+        TextView tvLabel = new TextView(this);
+        tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tvLabel.setText(label);
+        tvLabel.setTextColor(resolveAttrColor(R.attr.ereaderTextPrimary));
+
+        row.addView(tvLabel);
+        row.addView(valueView);
+        return row;
+    }
+
+    private void showSingleVoicePicker(boolean isNarrator, @NonNull Runnable onUpdated) {
+        List<TtsVoiceCatalog.Voice> voices = TtsVoiceCatalog.getVoices();
+        String[] labels = new String[voices.size()];
+        String currentId = isNarrator ? settingsDao.getTtsNarratorVoice() : settingsDao.getTtsDialogueVoice();
+        int checked = 0;
+        for (int i = 0; i < voices.size(); i++) {
+            labels[i] = voices.get(i).displayName;
+            if (voices.get(i).id.equals(currentId)) {
+                checked = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(isNarrator ? R.string.tts_narrator_voice : R.string.tts_dialogue_voice)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    String chosenId = voices.get(which).id;
+                    if (isNarrator) {
+                        settingsDao.setTtsNarratorVoice(chosenId);
+                        if (chosenId.equals(settingsDao.getTtsDialogueVoice())) {
+                            settingsDao.setTtsDialogueVoice(TtsVoiceCatalog.getOppositeDefaultVoiceId(chosenId));
+                        }
+                    } else {
+                        settingsDao.setTtsDialogueVoice(chosenId);
+                    }
+                    TtsPlaybackManager.getInstance().setConfig(buildTtsConfig());
+                    onUpdated.run();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showTtsModelDownloadDialog() {
+        if (ttsDownloadDialog != null && ttsDownloadDialog.isShowing()) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20f * density);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, pad / 2, pad, pad / 2);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setText(R.string.tts_download_message);
+        tvStatus.setTextColor(resolveAttrColor(R.attr.ereaderTextSecondary));
+        container.addView(tvStatus);
+
+        ProgressBar progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pbLp.topMargin = Math.round(14f * density);
+        progressBar.setLayoutParams(pbLp);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        progressBar.setVisibility(View.GONE);
+        container.addView(progressBar);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.tts_download_title)
+                .setView(container)
+                .setCancelable(false)
+                .setPositiveButton(R.string.tts_download_btn, null)
+                .setNegativeButton(R.string.action_cancel, (d, w) -> TtsModelManager.cancelDownload())
+                .create();
+
+        Runnable startDownloadAction = () -> {
+            Button positiveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveBtn != null) {
+                positiveBtn.setEnabled(false);
+                positiveBtn.setVisibility(View.GONE);
+            }
+            progressBar.setVisibility(View.VISIBLE);
+            progressBar.setIndeterminate(true);
+            TtsModelManager.downloadModel(this, new TtsModelManager.DownloadListener() {
+                @Override
+                public void onProgress(long processedBytes, long totalBytes, @NonNull TtsModelManager.Phase phase) {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (phase == TtsModelManager.Phase.EXTRACTING) {
+                        progressBar.setIndeterminate(true);
+                        tvStatus.setText(R.string.tts_extracting);
+                    } else {
+                        long effectiveTotal = totalBytes > 0 ? totalBytes : TtsVoiceCatalog.MODEL_APPROX_SIZE_BYTES;
+                        int pct = (int) Math.min(100L, Math.max(0L, (processedBytes * 100L) / Math.max(1L, effectiveTotal)));
+                        progressBar.setIndeterminate(false);
+                        progressBar.setProgress(pct);
+                        tvStatus.setText(getString(
+                                R.string.tts_downloading_fmt,
+                                Formatter.formatShortFileSize(EbookReaderActivity.this, processedBytes),
+                                Formatter.formatShortFileSize(EbookReaderActivity.this, effectiveTotal)
+                        ));
+                    }
+                }
+
+                @Override
+                public void onCompleted(@NonNull File modelDir) {
+                    dismissTtsDownloadDialog();
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(EbookReaderActivity.this, R.string.tts_download_ready, Toast.LENGTH_SHORT).show();
+                        startTtsFromCurrentPosition();
+                    }
+                }
+
+                @Override
+                public void onCancelled() {
+                    dismissTtsDownloadDialog();
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(EbookReaderActivity.this, R.string.tts_download_cancelled, Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override
+                public void onError(@NonNull String message) {
+                    dismissTtsDownloadDialog();
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(
+                                EbookReaderActivity.this,
+                                getString(R.string.tts_download_error, message),
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+            });
+        };
+
+        dialog.setOnShowListener(d -> {
+            Button positiveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positiveBtn != null) {
+                positiveBtn.setOnClickListener(v -> startDownloadAction.run());
+            }
+            if (TtsModelManager.isDownloading()) {
+                startDownloadAction.run();
+            }
+        });
+
+        ttsDownloadDialog = dialog;
+        dialog.show();
+    }
+
+    private void dismissTtsDownloadDialog() {
+        if (ttsDownloadDialog != null) {
+            if (ttsDownloadDialog.isShowing()) {
+                ttsDownloadDialog.dismiss();
+            }
+            ttsDownloadDialog = null;
+        }
+    }
+
+    @NonNull
+    private static String formatTtsSpeed(float speed) {
+        if (Math.abs(speed - Math.round(speed)) < 0.01f) {
+            return String.format(Locale.ROOT, "%.1fx", speed);
+        }
+        return String.format(Locale.ROOT, "%.2fx", speed).replaceAll("0x$", "x");
     }
 }

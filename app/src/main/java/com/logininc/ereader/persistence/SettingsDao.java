@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase;
 import androidx.annotation.NonNull;
 
 import com.logininc.ereader.persistence.DatabaseContract.SettingsEntry;
+import com.logininc.ereader.tts.TtsVoiceCatalog;
 
 /**
  * SQLite-backed settings storage replacing SharedPreferences so all persistent state lives in SQLite.
@@ -59,6 +60,10 @@ public class SettingsDao {
     public static final String KEY_READER_GUIDE_MODE = "reader_guide_mode";
     public static final String KEY_READER_GUIDE_VIEWPORT_FRAC = "reader_guide_viewport_frac";
     public static final String KEY_READER_GUIDE_POS_PREFIX = "reader_guide_pos_";
+    public static final String KEY_TTS_NARRATOR_VOICE = "tts_narrator_voice";
+    public static final String KEY_TTS_DIALOGUE_ENABLED = "tts_dialogue_enabled";
+    public static final String KEY_TTS_DIALOGUE_VOICE = "tts_dialogue_voice";
+    public static final String KEY_TTS_SPEED = "tts_speed";
 
     private final EReaderDbHelper dbHelper;
 
@@ -360,5 +365,41 @@ public class SettingsDao {
 
     public void setReaderGuidePositionRaw(int bookId, @NonNull String encoded) {
         putString(KEY_READER_GUIDE_POS_PREFIX + bookId, encoded);
+    }
+
+    @NonNull
+    public String getTtsNarratorVoice() {
+        String raw = getString(KEY_TTS_NARRATOR_VOICE, TtsVoiceCatalog.DEFAULT_NARRATOR_VOICE_ID);
+        return TtsVoiceCatalog.getVoiceOrDefault(raw).id;
+    }
+
+    public void setTtsNarratorVoice(@NonNull String voiceId) {
+        putString(KEY_TTS_NARRATOR_VOICE, TtsVoiceCatalog.getVoiceOrDefault(voiceId).id);
+    }
+
+    public boolean isTtsDialogueEnabled() {
+        return getBoolean(KEY_TTS_DIALOGUE_ENABLED, true);
+    }
+
+    public void setTtsDialogueEnabled(boolean enabled) {
+        putBoolean(KEY_TTS_DIALOGUE_ENABLED, enabled);
+    }
+
+    @NonNull
+    public String getTtsDialogueVoice() {
+        String raw = getString(KEY_TTS_DIALOGUE_VOICE, TtsVoiceCatalog.DEFAULT_DIALOGUE_VOICE_ID);
+        return TtsVoiceCatalog.getVoiceOrDefault(raw).id;
+    }
+
+    public void setTtsDialogueVoice(@NonNull String voiceId) {
+        putString(KEY_TTS_DIALOGUE_VOICE, TtsVoiceCatalog.getVoiceOrDefault(voiceId).id);
+    }
+
+    public float getTtsSpeed() {
+        return TtsVoiceCatalog.clampSpeed(getFloat(KEY_TTS_SPEED, TtsVoiceCatalog.DEFAULT_SPEED));
+    }
+
+    public void setTtsSpeed(float speed) {
+        putFloat(KEY_TTS_SPEED, TtsVoiceCatalog.clampSpeed(speed));
     }
 }

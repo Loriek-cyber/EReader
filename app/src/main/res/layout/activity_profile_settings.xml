@@ -1006,7 +1006,243 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 5. System Info & Maintenance Footer -->
+            <!-- 5. Section: Lettura vocale (TTS) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xl"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_rounded_container"
+                    android:contentDescription="@null"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_voice"
+                    app:tint="?attr/colorPrimary" />
+
+                <TextView
+                    style="@style/TextAppearance.EReader.HeadlineSm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_sm"
+                    android:text="@string/settings_tts_title" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.EReader.Card.Low"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_base">
+
+                    <!-- Kokoro Model Status & Download/Delete -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_sm"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/TextAppearance.EReader.BodyMd"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/settings_tts_model"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvTtsModelStatus"
+                                style="@style/TextAppearance.EReader.Caption"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="?attr/ereaderTextMuted" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnTtsModelAction"
+                            style="@style/Widget.EReader.Button.Secondary"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="40dp"
+                            android:paddingHorizontal="@dimen/space_md"
+                            android:text="@string/tts_download_btn"
+                            android:textSize="12sp"
+                            app:cornerRadius="@dimen/radius_sm" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="@dimen/space_md"
+                        android:background="?attr/ereaderBorderSubtle" />
+
+                    <!-- Narrator Voice Picker -->
+                    <LinearLayout
+                        android:id="@+id/rowTtsNarratorVoice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_sm"
+                            android:layout_weight="1"
+                            android:text="@string/tts_narrator_voice" />
+
+                        <TextView
+                            android:id="@+id/tvTtsNarratorVoice"
+                            style="@style/TextAppearance.EReader.BodySm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_rounded_container"
+                            android:drawablePadding="4dp"
+                            android:ellipsize="end"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="8dp"
+                            android:textColor="?attr/ereaderTextPrimary"
+                            app:drawableEndCompat="@drawable/ic_chevron_right"
+                            app:drawableTint="?attr/ereaderTextMuted" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="@dimen/space_md"
+                        android:background="?attr/ereaderBorderSubtle" />
+
+                    <!-- Dual-Voice Dialogue Switch -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_sm"
+                            android:layout_weight="1"
+                            android:text="@string/tts_dialogue_switch" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchTtsDialogue"
+                            style="@style/Widget.EReader.Switch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/tts_dialogue_switch" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="@dimen/space_md"
+                        android:background="?attr/ereaderBorderSubtle" />
+
+                    <!-- Dialogue Voice Picker -->
+                    <LinearLayout
+                        android:id="@+id/rowTtsDialogueVoice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_sm"
+                            android:layout_weight="1"
+                            android:text="@string/tts_dialogue_voice" />
+
+                        <TextView
+                            android:id="@+id/tvTtsDialogueVoice"
+                            style="@style/TextAppearance.EReader.BodySm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_rounded_container"
+                            android:drawablePadding="4dp"
+                            android:ellipsize="end"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="8dp"
+                            android:textColor="?attr/ereaderTextPrimary"
+                            app:drawableEndCompat="@drawable/ic_chevron_right"
+                            app:drawableTint="?attr/ereaderTextMuted" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="@dimen/space_md"
+                        android:background="?attr/ereaderBorderSubtle" />
+
+                    <!-- Default TTS Speed -->
+                    <LinearLayout
+                        android:id="@+id/rowTtsSpeed"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/touch_target_min"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/TextAppearance.EReader.BodyMd"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/space_sm"
+                            android:layout_weight="1"
+                            android:text="@string/settings_tts_speed" />
+
+                        <TextView
+                            android:id="@+id/tvTtsSpeed"
+                            style="@style/TextAppearance.EReader.BodySm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_rounded_container"
+                            android:drawablePadding="4dp"
+                            android:gravity="center"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="8dp"
+                            android:textColor="?attr/ereaderTextPrimary"
+                            app:drawableEndCompat="@drawable/ic_chevron_right"
+                            app:drawableTint="?attr/ereaderTextMuted" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 6. System Info & Maintenance Footer -->
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

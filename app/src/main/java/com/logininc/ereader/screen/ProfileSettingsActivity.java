@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,12 +30,16 @@ import com.logininc.ereader.R;
 import com.logininc.ereader.persistence.SettingsDao;
 import com.logininc.ereader.persistence.TitleDao;
 import com.logininc.ereader.service.PlaybackSessionManager;
+import com.logininc.ereader.tts.TtsModelManager;
+import com.logininc.ereader.tts.TtsPlaybackManager;
+import com.logininc.ereader.tts.TtsVoiceCatalog;
 import com.logininc.ereader.util.FileScanner;
 import com.logininc.ereader.util.PermissionHelper;
 import com.logininc.ereader.util.ThemeHelper;
 import com.logininc.ereader.util.UiSessionHelper;
 
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +47,7 @@ import java.util.concurrent.Executors;
 public class ProfileSettingsActivity extends AppCompatActivity {
 
     private static final float[] SPEED_OPTIONS = {0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
+    private static final float[] TTS_SPEED_OPTIONS = {0.75f, 0.85f, 1.0f, 1.15f, 1.25f, 1.5f, 1.75f, 2.0f};
     private static final int[] RESUME_REWIND_OPTIONS_SEC = {0, 5, 10, 15, 30};
     private static final String[] THEME_CODES = {
             SettingsDao.THEME_DARK,
@@ -91,6 +97,18 @@ public class ProfileSettingsActivity extends AppCompatActivity {
     private MaterialSwitch switchBluetoothAutoResume;
     private MaterialSwitch switchAutoBookmark;
 
+    private TextView tvTtsModelStatus;
+    private MaterialButton btnTtsModelAction;
+    private View rowTtsNarratorVoice;
+    private TextView tvTtsNarratorVoice;
+    private MaterialSwitch switchTtsDialogue;
+    private View rowTtsDialogueVoice;
+    private TextView tvTtsDialogueVoice;
+    private View rowTtsSpeed;
+    private TextView tvTtsSpeed;
+    @Nullable
+    private AlertDialog ttsDownloadDialog;
+
     private PlaybackSessionManager.SessionListener miniPlayerListener;
 
     private final ActivityResultLauncher<Uri> pickEbookFolderLauncher =
@@ -118,6 +136,13 @@ public class ProfileSettingsActivity extends AppCompatActivity {
 
     private final CompoundButton.OnCheckedChangeListener bluetoothAutoResumeListener =
             (buttonView, isChecked) -> settingsDao.setBluetoothAutoResume(isChecked);
+
+    private final CompoundButton.OnCheckedChangeListener ttsDialogueSwitchListener =
+            (buttonView, isChecked) -> {
+                settingsDao.setTtsDialogueEnabled(isChecked);
+                updateTtsDialogueRowEnabled(isChecked);
+                syncActiveTtsConfig();
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -164,6 +189,10 @@ public class ProfileSettingsActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (ttsDownloadDialog != null && ttsDownloadDialog.isShowing()) {
+            ttsDownloadDialog.dismiss();
+            ttsDownloadDialog = null;
+        }
         super.onDestroy();
         ioExecutor.shutdownNow();
     }
@@ -196,6 +225,16 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         switchBluetoothAutoResume = findViewById(R.id.switchBluetoothAutoResume);
         switchAutoBookmark = findViewById(R.id.switchAutoBookmark);
 
+        tvTtsModelStatus = findViewById(R.id.tvTtsModelStatus);
+        btnTtsModelAction = findViewById(R.id.btnTtsModelAction);
+        rowTtsNarratorVoice = findViewById(R.id.rowTtsNarratorVoice);
+        tvTtsNarratorVoice = findViewById(R.id.tvTtsNarratorVoice);
+        switchTtsDialogue = findViewById(R.id.switchTtsDialogue);
+        rowTtsDialogueVoice = findViewById(R.id.rowTtsDialogueVoice);
+        tvTtsDialogueVoice = findViewById(R.id.tvTtsDialogueVoice);
+        rowTtsSpeed = findViewById(R.id.rowTtsSpeed);
+        tvTtsSpeed = findViewById(R.id.tvTtsSpeed);
+
         findViewById(R.id.btnEditProfile).setOnClickListener(v -> showEditProfileDialog());
         findViewById(R.id.btnPickEbookFolder).setOnClickListener(v -> {
             PermissionHelper.requestMissingPermissions(this);
@@ -219,6 +258,17 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         btnAudioResumeRewind.setOnClickListener(v -> showResumeRewindDialog());
         btnAudioMetadataSource.setOnClickListener(v -> showAudioMetadataSourceDialog());
         btnBluetoothSkipMode.setOnClickListener(v -> showBluetoothSkipModeDialog());
+
+        btnTtsModelAction.setOnClickListener(v -> {
+            if (TtsModelManager.isModelReady(this)) {
+                confirmDeleteTtsModel();
+            } else {
+                showTtsDownloadProgressDialog();
+            }
+        });
+        rowTtsNarratorVoice.setOnClickListener(v -> showTtsVoicePickerDialog(true));
+        rowTtsDialogueVoice.setOnClickListener(v -> showTtsVoicePickerDialog(false));
+        rowTtsSpeed.setOnClickListener(v -> showTtsSpeedDialog());
 
         BottomNavigationView bottomNav = findViewById(R.id.bottomNavigation);
         UiSessionHelper.bindBottomNavigation(this, bottomNav, R.id.nav_profilo);
@@ -286,6 +336,224 @@ public class ProfileSettingsActivity extends AppCompatActivity {
         switchAutoBookmark.setOnCheckedChangeListener(null);
         switchAutoBookmark.setChecked(settingsDao.isAutoBookmark());
         switchAutoBookmark.setOnCheckedChangeListener(autoBookmarkListener);
+
+        renderTtsSettings();
+    }
+
+    private void renderTtsSettings() {
+        boolean modelReady = TtsModelManager.isModelReady(this);
+        if (modelReady) {
+            long sizeBytes = TtsModelManager.getModelSizeBytes(this);
+            String sizeLabel = Formatter.formatShortFileSize(this, sizeBytes);
+            tvTtsModelStatus.setText(getString(R.string.settings_tts_model_ready_fmt, sizeLabel));
+            btnTtsModelAction.setText(R.string.action_delete);
+        } else {
+            tvTtsModelStatus.setText(R.string.settings_tts_model_not_installed);
+            btnTtsModelAction.setText(R.string.tts_download_btn);
+        }
+
+        String narratorId = settingsDao.getTtsNarratorVoice();
+        tvTtsNarratorVoice.setText(TtsVoiceCatalog.getVoiceOrDefault(narratorId).displayName);
+
+        boolean dialogueEnabled = settingsDao.isTtsDialogueEnabled();
+        switchTtsDialogue.setOnCheckedChangeListener(null);
+        switchTtsDialogue.setChecked(dialogueEnabled);
+        switchTtsDialogue.setOnCheckedChangeListener(ttsDialogueSwitchListener);
+
+        String dialogueId = settingsDao.getTtsDialogueVoice();
+        tvTtsDialogueVoice.setText(TtsVoiceCatalog.getVoiceOrDefault(dialogueId).displayName);
+        updateTtsDialogueRowEnabled(dialogueEnabled);
+
+        tvTtsSpeed.setText(formatSpeed(settingsDao.getTtsSpeed()));
+    }
+
+    private void updateTtsDialogueRowEnabled(boolean enabled) {
+        rowTtsDialogueVoice.setEnabled(enabled);
+        rowTtsDialogueVoice.setClickable(enabled);
+        rowTtsDialogueVoice.setAlpha(enabled ? 1f : 0.45f);
+    }
+
+    private void syncActiveTtsConfig() {
+        TtsPlaybackManager tts = TtsPlaybackManager.getInstance();
+        if (tts.isActive()) {
+            tts.setConfig(new TtsPlaybackManager.TtsConfig(
+                    settingsDao.getTtsNarratorVoice(),
+                    settingsDao.isTtsDialogueEnabled(),
+                    settingsDao.getTtsDialogueVoice(),
+                    settingsDao.getTtsSpeed()
+            ));
+        }
+    }
+
+    private void showTtsVoicePickerDialog(boolean isNarrator) {
+        List<TtsVoiceCatalog.Voice> voices = TtsVoiceCatalog.getVoices();
+        String[] labels = new String[voices.size()];
+        String currentId = isNarrator ? settingsDao.getTtsNarratorVoice() : settingsDao.getTtsDialogueVoice();
+        int checked = 0;
+        for (int i = 0; i < voices.size(); i++) {
+            TtsVoiceCatalog.Voice v = voices.get(i);
+            labels[i] = v.displayName;
+            if (v.id.equals(currentId)) {
+                checked = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(isNarrator ? R.string.tts_narrator_voice : R.string.tts_dialogue_voice)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    String chosenId = voices.get(which).id;
+                    if (isNarrator) {
+                        settingsDao.setTtsNarratorVoice(chosenId);
+                        if (chosenId.equals(settingsDao.getTtsDialogueVoice())) {
+                            settingsDao.setTtsDialogueVoice(TtsVoiceCatalog.getOppositeDefaultVoiceId(chosenId));
+                        }
+                    } else {
+                        settingsDao.setTtsDialogueVoice(chosenId);
+                    }
+                    renderTtsSettings();
+                    syncActiveTtsConfig();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showTtsSpeedDialog() {
+        float current = settingsDao.getTtsSpeed();
+        String[] labels = new String[TTS_SPEED_OPTIONS.length];
+        int checked = 2;
+        for (int i = 0; i < TTS_SPEED_OPTIONS.length; i++) {
+            labels[i] = formatSpeed(TTS_SPEED_OPTIONS[i]);
+            if (Math.abs(TTS_SPEED_OPTIONS[i] - current) < 0.03f) {
+                checked = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tts_speed_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    settingsDao.setTtsSpeed(TTS_SPEED_OPTIONS[which]);
+                    renderTtsSettings();
+                    syncActiveTtsConfig();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void confirmDeleteTtsModel() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_tts_delete_confirm_title)
+                .setMessage(R.string.settings_tts_delete_confirm_msg)
+                .setPositiveButton(R.string.action_delete, (dialog, which) -> {
+                    TtsPlaybackManager.getInstance().stop(this);
+                    ioExecutor.execute(() -> {
+                        TtsModelManager.deleteModel(this);
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, R.string.settings_tts_deleted, Toast.LENGTH_SHORT).show();
+                                renderTtsSettings();
+                            }
+                        });
+                    });
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void showTtsDownloadProgressDialog() {
+        if (ttsDownloadDialog != null && ttsDownloadDialog.isShowing()) {
+            return;
+        }
+        int pad = Math.round(20f * getResources().getDisplayMetrics().density);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, pad / 2, pad, pad / 2);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setText(R.string.tts_download_message);
+        tvStatus.setTextColor(resolveAttrColor(R.attr.ereaderTextSecondary));
+        container.addView(tvStatus);
+
+        ProgressBar progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pbLp.topMargin = Math.round(14f * getResources().getDisplayMetrics().density);
+        progressBar.setLayoutParams(pbLp);
+        progressBar.setMax(100);
+        progressBar.setIndeterminate(true);
+        container.addView(progressBar);
+
+        ttsDownloadDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.tts_download_title)
+                .setView(container)
+                .setCancelable(false)
+                .setNegativeButton(R.string.action_cancel, (d, w) -> TtsModelManager.cancelDownload())
+                .create();
+        ttsDownloadDialog.show();
+
+        TtsModelManager.downloadModel(this, new TtsModelManager.DownloadListener() {
+            @Override
+            public void onProgress(long processedBytes, long totalBytes, @NonNull TtsModelManager.Phase phase) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (phase == TtsModelManager.Phase.EXTRACTING) {
+                    progressBar.setIndeterminate(true);
+                    tvStatus.setText(R.string.tts_extracting);
+                } else {
+                    long effectiveTotal = totalBytes > 0 ? totalBytes : TtsVoiceCatalog.MODEL_APPROX_SIZE_BYTES;
+                    int pct = (int) Math.min(100L, Math.max(0L, (processedBytes * 100L) / Math.max(1L, effectiveTotal)));
+                    progressBar.setIndeterminate(false);
+                    progressBar.setProgress(pct);
+                    tvStatus.setText(getString(
+                            R.string.tts_downloading_fmt,
+                            Formatter.formatShortFileSize(ProfileSettingsActivity.this, processedBytes),
+                            Formatter.formatShortFileSize(ProfileSettingsActivity.this, effectiveTotal)
+                    ));
+                }
+            }
+
+            @Override
+            public void onCompleted(@NonNull File modelDir) {
+                dismissTtsDownloadDialog();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(ProfileSettingsActivity.this, R.string.tts_download_ready, Toast.LENGTH_SHORT).show();
+                    renderTtsSettings();
+                }
+            }
+
+            @Override
+            public void onCancelled() {
+                dismissTtsDownloadDialog();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(ProfileSettingsActivity.this, R.string.tts_download_cancelled, Toast.LENGTH_SHORT).show();
+                    renderTtsSettings();
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                dismissTtsDownloadDialog();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(
+                            ProfileSettingsActivity.this,
+                            getString(R.string.tts_download_error, message),
+                            Toast.LENGTH_LONG
+                    ).show();
+                    renderTtsSettings();
+                }
+            }
+        });
+    }
+
+    private void dismissTtsDownloadDialog() {
+        if (ttsDownloadDialog != null) {
+            if (ttsDownloadDialog.isShowing()) {
+                ttsDownloadDialog.dismiss();
+            }
+            ttsDownloadDialog = null;
+        }
     }
 
     private void showResumeRewindDialog() {

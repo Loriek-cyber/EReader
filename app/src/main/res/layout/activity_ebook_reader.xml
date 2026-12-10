@@ -461,6 +461,118 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Compact TTS Playback Bar (shown only while TTS is active) -->
+        <LinearLayout
+            android:id="@+id/ttsPlaybackBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:background="@drawable/bg_floating_hud"
+            android:elevation="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/space_sm"
+            android:paddingVertical="@dimen/space_xs"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <ImageButton
+                android:id="@+id/btnTtsPrev"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_tts_prev_sentence"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_skip_previous"
+                app:tint="?attr/ereaderTextPrimary" />
+
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginHorizontal="@dimen/space_xs">
+
+                <ImageButton
+                    android:id="@+id/btnTtsPlayPause"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_circle_primary"
+                    android:contentDescription="@string/cd_play_pause"
+                    android:padding="9dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_play"
+                    app:tint="@color/white" />
+
+                <ProgressBar
+                    android:id="@+id/progressTtsLoading"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/white"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/btnTtsNext"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_tts_next_sentence"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_skip_next"
+                app:tint="?attr/ereaderTextPrimary" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btnTtsSpeed"
+                style="@style/TextAppearance.EReader.LabelMd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/space_xs"
+                android:background="@drawable/bg_rounded_container"
+                android:clickable="true"
+                android:contentDescription="@string/cd_tts_speed"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="46dp"
+                android:minHeight="36dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:text="1.0x"
+                android:textColor="?attr/ereaderTextAccent"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btnTtsVoice"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_tts_voice"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_voice"
+                app:tint="?attr/ereaderTextPrimary" />
+
+            <ImageButton
+                android:id="@+id/btnTtsClose"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_tts_close"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                app:tint="?attr/ereaderTextMuted" />
+        </LinearLayout>
+
         <!-- Main Floating Dock -->
         <LinearLayout
             android:id="@+id/readerControlsBar"
@@ -526,24 +638,27 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:minHeight="@dimen/touch_target_min"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/space_xxs"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
                     android:paddingVertical="@dimen/space_xs">
 
                     <TextView
-                        style="@style/TextAppearance.EReader.HeadlineSm"
+                        style="@style/TextAppearance.EReader.LabelMd"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/reader_font_aa" />
+                        android:layout_height="18dp"
+                        android:gravity="center"
+                        android:text="@string/reader_font_aa"
+                        android:textStyle="bold" />
 
                     <TextView
                         style="@style/TextAppearance.EReader.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_xs"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="@string/reader_hud_text" />
+                        android:text="@string/reader_hud_text"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -556,8 +671,8 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:minHeight="@dimen/touch_target_min"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/space_xxs"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
                     android:paddingVertical="@dimen/space_xs">
 
                     <ImageView
@@ -571,10 +686,46 @@
                         style="@style/TextAppearance.EReader.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_xs"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="@string/reader_hud_theme" />
+                        android:text="@string/reader_hud_theme"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btnActionTts"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/cd_tts_toggle"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minHeight="@dimen/touch_target_min"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
+                    android:paddingVertical="@dimen/space_xs">
+
+                    <ImageView
+                        android:id="@+id/ivActionTts"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_headphones"
+                        app:tint="?attr/ereaderTextPrimary" />
+
+                    <TextView
+                        android:id="@+id/tvActionTts"
+                        style="@style/TextAppearance.EReader.Caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/reader_hud_tts"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -587,8 +738,8 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:minHeight="@dimen/touch_target_min"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/space_xxs"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
                     android:paddingVertical="@dimen/space_xs">
 
                     <ImageView
@@ -602,10 +753,11 @@
                         style="@style/TextAppearance.EReader.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_xs"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="@string/reader_hud_index" />
+                        android:text="@string/reader_hud_index"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -618,8 +770,8 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:minHeight="@dimen/touch_target_min"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/space_xxs"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
                     android:paddingVertical="@dimen/space_xs">
 
                     <ImageView
@@ -633,11 +785,12 @@
                         style="@style/TextAppearance.EReader.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/space_xs"
+                        android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="@string/reader_hud_save"
-                        android:textColor="?attr/colorPrimary" />
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

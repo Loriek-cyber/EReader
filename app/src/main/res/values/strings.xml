@@ -288,4 +288,37 @@
     <string name="external_open_loading">Apertura in EReader…</string>
     <string name="external_open_unsupported">Formato non supportato. Usa file EPUB, PDF o M4B.</string>
     <string name="external_open_error">Impossibile importare o aprire il file selezionato.</string>
+
+    <!-- Offline Neural TTS -->
+    <string name="reader_hud_tts">Ascolta</string>
+    <string name="cd_tts_toggle">Lettura vocale</string>
+    <string name="cd_tts_prev_sentence">Frase precedente</string>
+    <string name="cd_tts_next_sentence">Frase successiva</string>
+    <string name="cd_tts_speed">Velocità lettura</string>
+    <string name="cd_tts_voice">Voce e dialoghi</string>
+    <string name="cd_tts_close">Chiudi lettura vocale</string>
+    <string name="tts_loading">Preparazione voce…</string>
+    <string name="tts_no_text">Nessun testo da leggere in questo capitolo</string>
+    <string name="tts_error_fmt">Errore TTS: %1$s</string>
+    <string name="tts_voice_dialog_title">Voce lettura</string>
+    <string name="tts_narrator_voice">Voce narratore</string>
+    <string name="tts_dialogue_switch">Doppia voce dialoghi</string>
+    <string name="tts_dialogue_voice">Voce dialoghi</string>
+    <string name="tts_speed_title">Velocità lettura vocale</string>
+    <string name="tts_download_title">Modello vocale offline</string>
+    <string name="tts_download_message">Scarica Kokoro (~130 MB) per ascoltare i libri offline con voci naturali.</string>
+    <string name="tts_download_btn">Scarica</string>
+    <string name="tts_downloading_fmt">Scaricamento… %1$s / %2$s</string>
+    <string name="tts_extracting">Estrazione modello…</string>
+    <string name="tts_download_cancelled">Download annullato</string>
+    <string name="tts_download_error">Errore download: %1$s</string>
+    <string name="tts_download_ready">Modello vocale pronto</string>
+    <string name="settings_tts_title">Lettura vocale (TTS)</string>
+    <string name="settings_tts_model">Modello Kokoro</string>
+    <string name="settings_tts_model_ready_fmt">Pronto (%1$s)</string>
+    <string name="settings_tts_model_not_installed">Non scaricato (~130 MB)</string>
+    <string name="settings_tts_delete_confirm_title">Elimina modello vocale</string>
+    <string name="settings_tts_delete_confirm_msg">Rimuovere i file del modello Kokoro dal dispositivo?</string>
+    <string name="settings_tts_deleted">Modello vocale eliminato</string>
+    <string name="settings_tts_speed">Velocità lettura</string>
 </resources>
